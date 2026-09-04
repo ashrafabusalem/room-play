@@ -1660,20 +1660,6 @@ class _ChatInput extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.surfaceHigh,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(
-            Icons.grid_view_rounded,
-            size: 20,
-            color: AppColors.textPrimary,
-          ),
-        ),
       ],
     );
   }
