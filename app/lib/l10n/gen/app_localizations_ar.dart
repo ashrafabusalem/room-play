@@ -302,6 +302,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomSystemSender => 'النظام';
 
   @override
+  String roomGiftAnnouncement(
+    String sender,
+    String emoji,
+    String gift,
+    String recipient,
+  ) {
+    return 'أرسل $sender $emoji $gift إلى $recipient';
+  }
+
+  @override
   String get roomControlMic => 'المايك';
 
   @override

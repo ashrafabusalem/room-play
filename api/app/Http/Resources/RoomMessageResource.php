@@ -14,6 +14,7 @@ class RoomMessageResource extends JsonResource
             'type' => $this->type,
             'text' => $this->body,
             'created_at' => $this->created_at?->toISOString(),
+            'gift' => $this->type === 'gift' ? $this->metadata : null,
             'sender' => $this->user ? [
                 'id' => $this->user->public_id,
                 'name' => $this->user->name,

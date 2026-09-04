@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/direct_message_repository.dart';
 import '../../data/models.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../widgets/avatar.dart';
 import '../auth/auth_controller.dart';
 import '../profile/public_profile_screen.dart';
 
@@ -92,7 +93,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       PublicProfileScreen(userId: widget.conversation.userId!),
                 ),
               ),
-        child: Text(widget.conversation.name),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AvatarCircle(
+              user: AppUser(
+                id: widget.conversation.userId ?? widget.conversation.id,
+                name: widget.conversation.name,
+                avatarUrl: widget.conversation.avatarUrl,
+              ),
+              size: 34,
+            ),
+            const SizedBox(width: 10),
+            Flexible(child: Text(widget.conversation.name)),
+          ],
+        ),
       ),
     ),
     body: SafeArea(
@@ -106,22 +121,42 @@ class _ConversationScreenState extends State<ConversationScreen> {
               itemBuilder: (c, i) {
                 final m = _messages[_messages.length - 1 - i];
                 final me = m.sender?.isMe ?? false;
+                final bubble = Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: me ? AppColors.primary : AppColors.surfaceHigh,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(m.text),
+                );
                 return Align(
                   alignment: me
                       ? AlignmentDirectional.centerEnd
                       : AlignmentDirectional.centerStart,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: me ? AppColors.primary : AppColors.surfaceHigh,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(m.text),
-                  ),
+                  child: me
+                      ? bubble
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            AvatarCircle(
+                              user:
+                                  m.sender ??
+                                  AppUser(
+                                    id: widget.conversation.userId ?? '',
+                                    name: widget.conversation.name,
+                                    avatarUrl: widget.conversation.avatarUrl,
+                                  ),
+                              size: 30,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(child: bubble),
+                          ],
+                        ),
                 );
               },
             ),

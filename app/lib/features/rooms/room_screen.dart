@@ -657,8 +657,10 @@ class _RoomScreenState extends State<RoomScreen> {
         gifts: gifts,
         recipients: recipients,
         onSend: (gift, recipient) async {
-          final result = await GiftRepository(auth.api)
-              .send(_room.id, gift.id, recipient.id);
+          final result = await GiftRepository(
+            auth.api,
+            currentUserId: auth.publicId,
+          ).send(_room.id, gift.id, recipient.id);
           if (sheetContext.mounted) Navigator.pop(sheetContext);
           if (mounted) {
             setState(() {
@@ -677,7 +679,11 @@ class _RoomScreenState extends State<RoomScreen> {
                     )
                     .toList(growable: false),
               );
+              if (result.roomMessage != null) {
+                _messages = [..._messages, result.roomMessage!];
+              }
             });
+            _scrollToNewest();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
@@ -1345,6 +1351,16 @@ class _ChatRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (message.isSystem) {
+      final l10n = AppLocalizations.of(context);
+      final languageCode = Localizations.localeOf(context).languageCode;
+      final text = message.isGift
+          ? l10n.roomGiftAnnouncement(
+              message.sender?.name ?? '',
+              message.giftEmoji ?? '🎁',
+              message.giftName(languageCode),
+              message.giftRecipientName ?? '',
+            )
+          : message.text;
       return Row(
         children: [
           Container(
@@ -1354,15 +1370,24 @@ class _ChatRow extends StatelessWidget {
               color: AppColors.surfaceHigh,
               borderRadius: BorderRadius.circular(999),
             ),
-            child: const Icon(
-              Icons.campaign_rounded,
-              size: 13,
-              color: AppColors.accent,
-            ),
+            child: message.isGift
+                ? Center(
+                    child: Text(
+                      message.giftEmoji ?? '🎁',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  )
+                : const Icon(
+                    Icons.campaign_rounded,
+                    size: 13,
+                    color: AppColors.accent,
+                  ),
           ),
           const SizedBox(width: 8),
           Text(
-            AppLocalizations.of(context).roomSystemSender,
+            message.isGift
+                ? message.sender?.name ?? l10n.roomSystemSender
+                : l10n.roomSystemSender,
             style: const TextStyle(
               fontFamily: kFontFamily,
               fontFamilyFallback: kFontFallback,
@@ -1374,8 +1399,8 @@ class _ChatRow extends StatelessWidget {
           const SizedBox(width: 8),
           Flexible(
             child: Text(
-              message.text,
-              textDirection: directionOf(message.text),
+              text,
+              textDirection: directionOf(text),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(

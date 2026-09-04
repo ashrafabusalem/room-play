@@ -614,6 +614,17 @@ abstract class AppLocalizations {
   /// **'System'**
   String get roomSystemSender;
 
+  /// No description provided for @roomGiftAnnouncement.
+  ///
+  /// In en, this message translates to:
+  /// **'{sender} sent {emoji} {gift} to {recipient}'**
+  String roomGiftAnnouncement(
+    String sender,
+    String emoji,
+    String gift,
+    String recipient,
+  );
+
   /// No description provided for @roomControlMic.
   ///
   /// In en, this message translates to:

@@ -218,20 +218,41 @@ class Game {
 }
 
 class ChatMessage {
-  const ChatMessage({this.sender, required this.text, this.isSystem = false});
+  const ChatMessage({
+    this.sender,
+    required this.text,
+    this.isSystem = false,
+    this.giftEmoji,
+    this.giftNameEn,
+    this.giftNameAr,
+    this.giftRecipientName,
+  });
 
   final AppUser? sender;
   final String text;
   final bool isSystem;
+  final String? giftEmoji;
+  final String? giftNameEn;
+  final String? giftNameAr;
+  final String? giftRecipientName;
+
+  bool get isGift => giftEmoji != null;
+  String giftName(String languageCode) =>
+      languageCode == 'ar' ? giftNameAr ?? text : giftNameEn ?? text;
 
   factory ChatMessage.fromJson(
     Map<String, dynamic> json, {
     String? currentUserId,
   }) {
     final rawSender = json['sender'];
+    final gift = json['gift'] as Map<String, dynamic>?;
     return ChatMessage(
       text: json['text'] as String? ?? '',
-      isSystem: json['type'] == 'system',
+      isSystem: json['type'] != 'text',
+      giftEmoji: gift?['emoji'] as String?,
+      giftNameEn: gift?['name_en'] as String?,
+      giftNameAr: gift?['name_ar'] as String?,
+      giftRecipientName: gift?['recipient_name'] as String?,
       sender: rawSender is Map<String, dynamic>
           ? AppUser.fromJson(rawSender, currentUserId: currentUserId)
           : null,

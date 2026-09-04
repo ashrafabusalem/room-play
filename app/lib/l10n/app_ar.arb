@@ -107,6 +107,8 @@
   "notificationGiftReceived": "أرسل إليك {name} هدية",
   "@notificationGiftReceived": {"placeholders": {"name": {"type": "String"}}},
   "roomSystemSender": "النظام",
+  "roomGiftAnnouncement": "أرسل {sender} {emoji} {gift} إلى {recipient}",
+  "@roomGiftAnnouncement": {"placeholders": {"sender": {"type": "String"}, "emoji": {"type": "String"}, "gift": {"type": "String"}, "recipient": {"type": "String"}}},
   "roomControlMic": "المايك",
   "roomControlSound": "الصوت",
   "roomControlEffects": "المؤثرات",

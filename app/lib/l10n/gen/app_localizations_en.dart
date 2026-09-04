@@ -303,6 +303,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomSystemSender => 'System';
 
   @override
+  String roomGiftAnnouncement(
+    String sender,
+    String emoji,
+    String gift,
+    String recipient,
+  ) {
+    return '$sender sent $emoji $gift to $recipient';
+  }
+
+  @override
   String get roomControlMic => 'Mic';
 
   @override

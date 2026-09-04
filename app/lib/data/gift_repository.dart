@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
+import 'models.dart';
 
 class GiftItem {
   const GiftItem({
@@ -50,8 +51,9 @@ class LiveGift {
 }
 
 class GiftRepository {
-  const GiftRepository(this._api);
+  const GiftRepository(this._api, {this.currentUserId});
   final ApiClient _api;
+  final String? currentUserId;
   Future<List<GiftItem>> gifts() async {
     final j = await _api.get('/gifts');
     return (j['gifts'] as List? ?? [])
@@ -82,6 +84,12 @@ class GiftRepository {
     return GiftSendResult(
       senderBalance: (j['balance'] as num).toInt(),
       recipientBalance: (j['recipient_balance'] as num).toInt(),
+      roomMessage: j['room_message'] is Map<String, dynamic>
+          ? ChatMessage.fromJson(
+              j['room_message'] as Map<String, dynamic>,
+              currentUserId: currentUserId,
+            )
+          : null,
     );
   }
 }
@@ -90,7 +98,9 @@ class GiftSendResult {
   const GiftSendResult({
     required this.senderBalance,
     required this.recipientBalance,
+    this.roomMessage,
   });
   final int senderBalance;
   final int recipientBalance;
+  final ChatMessage? roomMessage;
 }
