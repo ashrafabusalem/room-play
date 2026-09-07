@@ -146,41 +146,144 @@ class _RoomScreenState extends State<RoomScreen> {
     if (!mounted) return;
     final l = AppLocalizations.of(context);
     final image = _room.backgroundUrl ?? _room.imageUrl;
-    await showDialog<void>(
+    await showGeneralDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(welcome ? l.roomWelcomeTitle(_room.name) : _room.name),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (image != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    image,
-                    width: double.infinity,
-                    height: 180,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              if (image != null) const SizedBox(height: 16),
-              Text(
-                (_room.description ?? '').isEmpty
-                    ? l.roomNoDescription
-                    : _room.description!,
-                textDirection: directionOf(_room.description ?? ''),
-                textAlign: TextAlign.center,
+      barrierDismissible: true,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      barrierColor: Colors.black.withValues(alpha: .68),
+      transitionDuration: const Duration(milliseconds: 360),
+      pageBuilder: (sheetContext, _, _) => Align(
+        alignment: Alignment.topCenter,
+        child: Material(
+          color: Colors.transparent,
+          child: SafeArea(
+            bottom: false,
+            child: Container(
+              width: double.infinity,
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * .72,
               ),
-            ],
+              decoration: const BoxDecoration(
+                color: AppColors.bgElevated,
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(28),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 240,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (image != null)
+                          Image.network(
+                            image,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: AppColors.heroGradient,
+                              ),
+                            ),
+                          )
+                        else
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: AppColors.heroGradient,
+                            ),
+                          ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                AppColors.bgElevated,
+                              ],
+                            ),
+                          ),
+                        ),
+                        PositionedDirectional(
+                          top: 10,
+                          end: 12,
+                          child: IconButton.filledTonal(
+                            onPressed: () => Navigator.pop(sheetContext),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ),
+                        PositionedDirectional(
+                          start: 24,
+                          end: 24,
+                          bottom: 20,
+                          child: Text(
+                            welcome
+                                ? l.roomWelcomeTitle(_room.name)
+                                : _room.name,
+                            textDirection: directionOf(_room.name),
+                            textAlign: TextAlign.center,
+                            style: Theme.of(sheetContext)
+                                .textTheme
+                                .headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        24,
+                        4,
+                        24,
+                        24,
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            (_room.description ?? '').isEmpty
+                                ? l.roomNoDescription
+                                : _room.description!,
+                            textDirection: directionOf(_room.description ?? ''),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 16,
+                              height: 1.45,
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: () => Navigator.pop(sheetContext),
+                              child: Text(
+                                welcome
+                                    ? l.roomWelcomeContinue
+                                    : l.roomInformationClose,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l.roomWelcomeContinue),
-          ),
-        ],
+      ),
+      transitionBuilder: (_, animation, _, child) => SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, -1), end: Offset.zero)
+            .animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            ),
+        child: child,
       ),
     );
   }

@@ -952,6 +952,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomInformation => 'معلومات الغرفة';
 
   @override
+  String get roomInformationClose => 'إغلاق';
+
+  @override
   String get roomNoDescription => 'مرحباً بك في الغرفة.';
 
   @override

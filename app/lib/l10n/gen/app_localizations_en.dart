@@ -957,6 +957,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomInformation => 'Room information';
 
   @override
+  String get roomInformationClose => 'Close';
+
+  @override
   String get roomNoDescription => 'Welcome to the room.';
 
   @override

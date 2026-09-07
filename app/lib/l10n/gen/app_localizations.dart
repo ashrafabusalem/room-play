@@ -1837,6 +1837,12 @@ abstract class AppLocalizations {
   /// **'Room information'**
   String get roomInformation;
 
+  /// No description provided for @roomInformationClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get roomInformationClose;
+
   /// No description provided for @roomNoDescription.
   ///
   /// In en, this message translates to:

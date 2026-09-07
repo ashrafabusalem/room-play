@@ -331,6 +331,7 @@
   "@roomWelcomeTitle": {"placeholders": {"name": {"type": "String"}}},
   "roomWelcomeContinue": "دخول الغرفة",
   "roomInformation": "معلومات الغرفة",
+  "roomInformationClose": "إغلاق",
   "roomNoDescription": "مرحباً بك في الغرفة.",
   "roomImageUploading": "جارٍ رفع صورة الغرفة…",
   "roomImageUpdated": "تم تحديث صورة الغرفة.",

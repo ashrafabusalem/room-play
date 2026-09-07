@@ -352,6 +352,7 @@
   "@roomWelcomeTitle": {"placeholders": {"name": {"type": "String"}}},
   "roomWelcomeContinue": "Enter room",
   "roomInformation": "Room information",
+  "roomInformationClose": "Close",
   "roomNoDescription": "Welcome to the room.",
   "roomImageUploading": "Uploading room image…",
   "roomImageUpdated": "Room image updated.",
