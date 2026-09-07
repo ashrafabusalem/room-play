@@ -224,6 +224,24 @@ abstract class AppLocalizations {
   /// **'New message from {name}'**
   String notificationDirectMessage(String name);
 
+  /// No description provided for @notificationRoomMention.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} mentioned you in {room}'**
+  String notificationRoomMention(String name, String room);
+
+  /// No description provided for @notificationRoomMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wrote in your room {room}'**
+  String notificationRoomMessage(String name, String room);
+
+  /// No description provided for @notificationView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get notificationView;
+
   /// No description provided for @categoryGames.
   ///
   /// In en, this message translates to:

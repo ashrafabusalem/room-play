@@ -33,6 +33,11 @@
   "@notificationRoomInvitation": {"placeholders": {"name": {"type": "String"}}},
   "notificationDirectMessage": "New message from {name}",
   "@notificationDirectMessage": {"placeholders": {"name": {"type": "String"}}},
+  "notificationRoomMention": "{name} mentioned you in {room}",
+  "@notificationRoomMention": {"placeholders": {"name": {"type": "String"}, "room": {"type": "String"}}},
+  "notificationRoomMessage": "{name} wrote in your room {room}",
+  "@notificationRoomMessage": {"placeholders": {"name": {"type": "String"}, "room": {"type": "String"}}},
+  "notificationView": "View",
 
   "categoryGames": "Games",
   "categoryVoiceRooms": "Voice Rooms",

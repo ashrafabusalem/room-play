@@ -9,6 +9,7 @@ class DirectMessageTest extends TestCase {
   $one=User::factory()->create(['name'=>'One']);$two=User::factory()->create(['name'=>'Two']);
   $id=$this->actingAs($one,'sanctum')->postJson('/api/conversations',['user_id'=>$two->public_id])->assertCreated()->json('conversation.id');
   $this->postJson("/api/conversations/$id/messages",['text'=>'hello'])->assertCreated()->assertJsonPath('message.text','hello');
+  $this->assertDatabaseHas('app_notifications',['user_id'=>$two->id,'actor_id'=>$one->id,'type'=>'direct_message']);
   $this->actingAs($two,'sanctum')->getJson('/api/conversations')->assertJsonPath('conversations.0.unread_count',1);
   $this->getJson("/api/conversations/$id")->assertOk()->assertJsonPath('messages.0.text','hello');
   $this->getJson('/api/conversations')->assertJsonPath('conversations.0.unread_count',0);

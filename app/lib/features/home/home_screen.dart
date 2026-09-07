@@ -35,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _loadedLocale;
   int _unreadNotifications = 0;
   Timer? _roomRefreshTimer;
+  Timer? _notificationRefreshTimer;
 
   @override
   void didChangeDependencies() {
@@ -49,6 +50,10 @@ class _HomeScreenState extends State<HomeScreen> {
     _roomRefreshTimer ??= Timer.periodic(
       const Duration(seconds: 10),
       (_) => unawaited(_loadRooms()),
+    );
+    _notificationRefreshTimer ??= Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(_loadNotifications()),
     );
   }
 
@@ -93,6 +98,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _roomRefreshTimer?.cancel();
+    _notificationRefreshTimer?.cancel();
     _content.close();
     super.dispose();
   }

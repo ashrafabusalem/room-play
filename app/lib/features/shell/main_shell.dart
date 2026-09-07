@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/direct_message_repository.dart';
 import '../../data/models.dart';
+import '../../data/notification_repository.dart';
 import '../../data/social_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
@@ -14,6 +16,7 @@ import '../create/create_room_screen.dart';
 import '../games/games_screen.dart';
 import '../home/home_screen.dart';
 import '../messages/messages_screen.dart';
+import '../notifications/notifications_screen.dart';
 import '../profile/profile_screen.dart';
 import '../rooms/rooms_screen.dart';
 import '../rooms/room_screen.dart';
@@ -37,7 +40,9 @@ class _MainShellState extends State<MainShell> {
   int _profileVersion = 0;
   int _unread = 0;
   Timer? _invitationTimer;
+  Timer? _notificationTimer;
   bool _invitationOpen = false;
+  bool _checkingNotifications = false;
   final Set<String> _handledInvitations = {};
 
   @override
@@ -49,6 +54,76 @@ class _MainShellState extends State<MainShell> {
       (_) => unawaited(_checkInvitations()),
     );
     unawaited(_checkInvitations());
+    _notificationTimer ??= Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(_checkNotifications()),
+    );
+    unawaited(_checkNotifications());
+  }
+
+  Future<void> _checkNotifications() async {
+    if (_checkingNotifications || !mounted) return;
+    final auth = AuthScope.maybeOf(context);
+    if (auth?.token == null || auth!.publicId == null) return;
+    _checkingNotifications = true;
+    try {
+      final feed = await NotificationRepository(auth.api).load();
+      if (!mounted || feed.items.isEmpty) return;
+      final preferences = await SharedPreferences.getInstance();
+      final key = 'last_notification_${auth.publicId}';
+      final lastSeen = preferences.getInt(key) ?? 0;
+      final latestId = feed.items
+          .map((item) => item.id)
+          .reduce((a, b) => a > b ? a : b);
+      final fresh = feed.items
+          .where((item) => item.isUnread && item.id > lastSeen)
+          .toList(growable: false);
+      if (latestId > lastSeen) await preferences.setInt(key, latestId);
+      if (!mounted || fresh.isEmpty) return;
+      final item = fresh.reduce((a, b) => a.id > b.id ? a : b);
+      final l = AppLocalizations.of(context);
+      final name = item.actor?.name ?? l.notificationsSomeone;
+      final title = switch (item.type) {
+        'direct_message' => l.notificationDirectMessage(name),
+        'gift_received' => l.notificationGiftReceived(name),
+        'room_mention' => l.notificationRoomMention(
+          name,
+          item.data['room_name']?.toString() ?? '',
+        ),
+        'room_message' => l.notificationRoomMessage(
+          name,
+          item.data['room_name']?.toString() ?? '',
+        ),
+        'friend_request' => l.notificationFriendRequest(name),
+        'friend_accepted' => l.notificationFriendAccepted(name),
+        'new_follower' => l.notificationNewFollower(name),
+        'room_invitation' => l.notificationRoomInvitation(name),
+        _ => l.notificationsTitle,
+      };
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(title),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: l.notificationView,
+            onPressed: () async {
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const NotificationsScreen(),
+                ),
+              );
+              if (mounted) unawaited(_refreshUnread());
+            },
+          ),
+        ),
+      );
+      unawaited(_refreshUnread());
+    } catch (_) {
+    } finally {
+      _checkingNotifications = false;
+    }
   }
 
   Future<void> _checkInvitations() async {
@@ -121,6 +196,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     _invitationTimer?.cancel();
+    _notificationTimer?.cancel();
     super.dispose();
   }
 

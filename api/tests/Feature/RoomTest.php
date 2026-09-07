@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Room;
+use App\Models\AppNotification;
 use App\Models\RoomMember;
 use App\Models\RoomSeat;
 use App\Models\User;
@@ -101,6 +102,31 @@ class RoomTest extends TestCase
         $this->getJson("/api/rooms/{$room->public_id}/messages")
             ->assertOk()->assertJsonCount(1, 'messages')
             ->assertJsonPath('messages.0.text', 'Hello room');
+    }
+
+    public function test_room_messages_notify_the_host_and_mentioned_members(): void
+    {
+        [$room, $host] = $this->room();
+        $sender = User::factory()->create(['name' => 'Sender']);
+        $mentioned = User::factory()->create(['name' => 'Mentioned User']);
+        RoomMember::create(['room_id' => $room->id, 'user_id' => $sender->id]);
+        RoomMember::create(['room_id' => $room->id, 'user_id' => $mentioned->id]);
+
+        $this->actingAs($sender, 'sanctum')->postJson("/api/rooms/{$room->public_id}/messages", [
+            'text' => 'Hello @Mentioned User',
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('app_notifications', [
+            'user_id' => $host->id,
+            'actor_id' => $sender->id,
+            'type' => 'room_message',
+        ]);
+        $this->assertDatabaseHas('app_notifications', [
+            'user_id' => $mentioned->id,
+            'actor_id' => $sender->id,
+            'type' => 'room_mention',
+        ]);
+        $this->assertSame(2, AppNotification::count());
     }
 
     public function test_non_members_cannot_read_or_send_room_messages(): void

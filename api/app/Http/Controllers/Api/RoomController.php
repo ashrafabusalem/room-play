@@ -13,6 +13,7 @@ use App\Models\RoomMember;
 use App\Models\RoomMessage;
 use App\Models\RoomSeat;
 use App\Models\User;
+use App\Services\InAppNotifier;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -242,7 +243,7 @@ class RoomController extends Controller
         return response()->json(['messages' => RoomMessageResource::collection($messages)->resolve()]);
     }
 
-    public function sendMessage(Request $request, Room $room): JsonResponse
+    public function sendMessage(Request $request, Room $room, InAppNotifier $notifier): JsonResponse
     {
         $this->assertMember($request, $room);
         $data = $request->validate(['text' => ['required', 'string', 'max:500']]);
@@ -251,6 +252,28 @@ class RoomController extends Controller
             'user_id' => $request->user()->id,
             'body' => trim($data['text']),
         ])->load(['user', 'room']);
+        $preview = mb_substr($message->body, 0, 120);
+        $notified = [];
+        $members = $room->members()->with('user')->get();
+        foreach ($members as $member) {
+            $recipient = $member->user;
+            if ($recipient->id === $request->user()->id) continue;
+            $mention = '/@'.preg_quote($recipient->name, '/').'(?![\pL\pN_])/iu';
+            if (preg_match($mention, $message->body) !== 1) continue;
+            $notifier->send($recipient, 'room_mention', $request->user(), [
+                'room_id' => $room->public_id,
+                'room_name' => $room->name,
+                'preview' => $preview,
+            ]);
+            $notified[$recipient->id] = true;
+        }
+        if ($room->host_user_id !== $request->user()->id && !isset($notified[$room->host_user_id])) {
+            $notifier->send($room->host, 'room_message', $request->user(), [
+                'room_id' => $room->public_id,
+                'room_name' => $room->name,
+                'preview' => $preview,
+            ]);
+        }
         broadcast(new RoomMessageSent($message))->toOthers();
 
         return response()->json(['message' => (new RoomMessageResource($message))->resolve()], 201);

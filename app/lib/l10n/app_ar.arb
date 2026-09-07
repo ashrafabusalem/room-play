@@ -30,6 +30,11 @@
   "@notificationRoomInvitation": {"placeholders": {"name": {"type": "String"}}},
   "notificationDirectMessage": "رسالة جديدة من {name}",
   "@notificationDirectMessage": {"placeholders": {"name": {"type": "String"}}},
+  "notificationRoomMention": "ذكرك {name} في {room}",
+  "@notificationRoomMention": {"placeholders": {"name": {"type": "String"}, "room": {"type": "String"}}},
+  "notificationRoomMessage": "كتب {name} في غرفتك {room}",
+  "@notificationRoomMessage": {"placeholders": {"name": {"type": "String"}, "room": {"type": "String"}}},
+  "notificationView": "عرض",
 
   "categoryGames": "الألعاب",
   "categoryVoiceRooms": "الغرف الصوتية",

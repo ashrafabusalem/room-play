@@ -85,6 +85,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String notificationRoomMention(String name, String room) {
+    return '$name mentioned you in $room';
+  }
+
+  @override
+  String notificationRoomMessage(String name, String room) {
+    return '$name wrote in your room $room';
+  }
+
+  @override
+  String get notificationView => 'View';
+
+  @override
   String get categoryGames => 'Games';
 
   @override

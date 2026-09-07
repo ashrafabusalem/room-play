@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models.dart';
 import '../../data/notification_repository.dart';
+import '../../data/room_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../auth/auth_controller.dart';
 import '../messages/conversation_screen.dart';
 import '../profile/public_profile_screen.dart';
 import '../profile/social_hub_screen.dart';
+import '../rooms/room_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -79,7 +81,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           );
         }
+      case 'gift_received':
+      case 'room_mention':
+      case 'room_message':
+        final roomId = item.data['room_id']?.toString();
+        if (roomId != null) {
+          try {
+            final auth = AuthScope.of(context);
+            final room = await RoomRepository(
+              auth.api,
+              currentUserId: auth.publicId,
+            ).show(roomId);
+            destination = RoomScreen(room: room);
+          } catch (_) {}
+        }
     }
+    if (!mounted) return;
     if (destination != null) {
       await Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => destination!));
@@ -156,6 +173,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'room_invitation' => l10n.notificationRoomInvitation(name),
       'direct_message' => l10n.notificationDirectMessage(name),
       'gift_received' => l10n.notificationGiftReceived(name),
+      'room_mention' => l10n.notificationRoomMention(
+        name,
+        item.data['room_name']?.toString() ?? '',
+      ),
+      'room_message' => l10n.notificationRoomMessage(
+        name,
+        item.data['room_name']?.toString() ?? '',
+      ),
       _ => l10n.notificationsTitle,
     };
   }
@@ -168,6 +193,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     'direct_message' => item.data['preview']?.toString(),
     'gift_received' =>
       '${item.data['emoji'] ?? '🎁'} ${Localizations.localeOf(context).languageCode == 'ar' ? item.data['gift_name_ar'] : item.data['gift_name_en']}',
+    'room_mention' || 'room_message' => item.data['preview']?.toString(),
     _ => null,
   };
 }
