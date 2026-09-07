@@ -303,6 +303,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomSystemSender => 'System';
 
   @override
+  String get roomDescription => 'Room introduction';
+
+  @override
+  String get roomChooseImage => 'Room image';
+
+  @override
+  String get roomChooseBackground => 'Background';
+
+  @override
+  String get roomImageSelected => 'Selected';
+
+  @override
+  String get roomMakeModerator => 'Make moderator';
+
+  @override
+  String get roomRemoveModerator => 'Remove moderator';
+
+  @override
+  String get roomInvitationPopupTitle => 'Room invitation';
+
+  @override
+  String roomInvitationPopupBody(String name, String room) {
+    return '$name invited you to join $room';
+  }
+
+  @override
+  String get roomInvitationDecline => 'Decline';
+
+  @override
+  String get roomInvitationJoin => 'Join room';
+
+  @override
+  String walletGiftSent(String emoji, String gift, String name) {
+    return 'Sent $emoji $gift to $name';
+  }
+
+  @override
+  String walletGiftReceived(String emoji, String gift, String name) {
+    return 'Received $emoji $gift from $name';
+  }
+
+  @override
   String roomGiftAnnouncement(
     String sender,
     String emoji,

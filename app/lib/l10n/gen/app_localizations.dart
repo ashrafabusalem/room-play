@@ -614,6 +614,78 @@ abstract class AppLocalizations {
   /// **'System'**
   String get roomSystemSender;
 
+  /// No description provided for @roomDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Room introduction'**
+  String get roomDescription;
+
+  /// No description provided for @roomChooseImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Room image'**
+  String get roomChooseImage;
+
+  /// No description provided for @roomChooseBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get roomChooseBackground;
+
+  /// No description provided for @roomImageSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get roomImageSelected;
+
+  /// No description provided for @roomMakeModerator.
+  ///
+  /// In en, this message translates to:
+  /// **'Make moderator'**
+  String get roomMakeModerator;
+
+  /// No description provided for @roomRemoveModerator.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove moderator'**
+  String get roomRemoveModerator;
+
+  /// No description provided for @roomInvitationPopupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Room invitation'**
+  String get roomInvitationPopupTitle;
+
+  /// No description provided for @roomInvitationPopupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} invited you to join {room}'**
+  String roomInvitationPopupBody(String name, String room);
+
+  /// No description provided for @roomInvitationDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get roomInvitationDecline;
+
+  /// No description provided for @roomInvitationJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join room'**
+  String get roomInvitationJoin;
+
+  /// No description provided for @walletGiftSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {emoji} {gift} to {name}'**
+  String walletGiftSent(String emoji, String gift, String name);
+
+  /// No description provided for @walletGiftReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received {emoji} {gift} from {name}'**
+  String walletGiftReceived(String emoji, String gift, String name);
+
   /// No description provided for @roomGiftAnnouncement.
   ///
   /// In en, this message translates to:

@@ -302,6 +302,48 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomSystemSender => 'النظام';
 
   @override
+  String get roomDescription => 'رسالة تعريفية للغرفة';
+
+  @override
+  String get roomChooseImage => 'صورة الغرفة';
+
+  @override
+  String get roomChooseBackground => 'خلفية الغرفة';
+
+  @override
+  String get roomImageSelected => 'تم الاختيار';
+
+  @override
+  String get roomMakeModerator => 'تعيين كمشرف';
+
+  @override
+  String get roomRemoveModerator => 'إلغاء الإشراف';
+
+  @override
+  String get roomInvitationPopupTitle => 'دعوة إلى غرفة';
+
+  @override
+  String roomInvitationPopupBody(String name, String room) {
+    return 'دعاك $name للانضمام إلى $room';
+  }
+
+  @override
+  String get roomInvitationDecline => 'رفض';
+
+  @override
+  String get roomInvitationJoin => 'الانضمام';
+
+  @override
+  String walletGiftSent(String emoji, String gift, String name) {
+    return 'أرسلت $emoji $gift إلى $name';
+  }
+
+  @override
+  String walletGiftReceived(String emoji, String gift, String name) {
+    return 'استلمت $emoji $gift من $name';
+  }
+
+  @override
   String roomGiftAnnouncement(
     String sender,
     String emoji,

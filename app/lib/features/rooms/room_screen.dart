@@ -161,10 +161,9 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _seatAction(Seat seat) async {
-    final isHost = _room.seats.any(
-      (s) => s.user?.isMe == true && s.user?.isHost == true,
-    );
-    if (!isHost) return _takeSeat(seat);
+    final isHost = _isHost;
+    final canModerate = isHost || _isModerator;
+    if (!canModerate) return _takeSeat(seat);
     final l = AppLocalizations.of(context);
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -201,6 +200,20 @@ class _RoomScreenState extends State<RoomScreen> {
                 title: Text(l.roomRemoveMember),
                 onTap: () => Navigator.pop(context, 'remove'),
               ),
+            if (isHost && seat.user != null && !seat.user!.isHost)
+              ListTile(
+                leading: Icon(
+                  seat.user!.isModerator
+                      ? Icons.shield_outlined
+                      : Icons.shield_rounded,
+                ),
+                title: Text(
+                  seat.user!.isModerator
+                      ? l.roomRemoveModerator
+                      : l.roomMakeModerator,
+                ),
+                onTap: () => Navigator.pop(context, 'moderator'),
+              ),
             if (seat.user != null && !seat.user!.isHost && !seat.user!.isMe)
               ListTile(
                 leading: const Icon(
@@ -232,6 +245,11 @@ class _RoomScreenState extends State<RoomScreen> {
           locked: !seat.locked,
         ),
         'ban' => await _rooms!.banMember(_room.id, seat.user!.id),
+        'moderator' => await _rooms!.setModerator(
+          _room.id,
+          seat.user!.id,
+          !seat.user!.isModerator,
+        ),
         _ => await _rooms!.removeMember(_room.id, seat.user!.id),
       };
       if (mounted) setState(() => _room = room);
@@ -239,12 +257,11 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _roomSettings() async {
-    final isHost = _room.seats.any(
-      (s) => s.user?.isMe == true && s.user?.isHost == true,
-    );
+    final isHost = _isHost;
     if (!isHost || _rooms == null) return;
     final l = AppLocalizations.of(context);
     final name = TextEditingController(text: _room.name);
+    final description = TextEditingController(text: _room.description ?? '');
     var language = _room.language;
     var tag = _room.tag.toLowerCase();
     var locked = _room.isLocked;
@@ -261,6 +278,12 @@ class _RoomScreenState extends State<RoomScreen> {
                   controller: name,
                   maxLength: 80,
                   decoration: InputDecoration(labelText: l.createRoomName),
+                ),
+                TextField(
+                  controller: description,
+                  maxLength: 300,
+                  maxLines: 3,
+                  decoration: InputDecoration(labelText: l.roomDescription),
                 ),
                 DropdownButtonFormField<String>(
                   initialValue: language,
@@ -332,7 +355,9 @@ class _RoomScreenState extends State<RoomScreen> {
       ),
     );
     final roomName = name.text.trim();
+    final roomDescription = description.text.trim();
     name.dispose();
+    description.dispose();
     if (!mounted || action == null) return;
     if (action == 'bans') {
       await _manageRoomBans();
@@ -369,6 +394,7 @@ class _RoomScreenState extends State<RoomScreen> {
       language: language,
       tag: tag,
       isLocked: locked,
+      description: roomDescription,
     );
     if (mounted) setState(() => _room = room);
   }
@@ -775,9 +801,9 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
-  bool get _isHost => _room.seats.any(
-    (seat) => seat.user?.isMe == true && seat.user?.isHost == true,
-  );
+  bool get _isHost => _room.members.any((user) => user.isMe && user.isHost);
+  bool get _isModerator =>
+      _room.members.any((user) => user.isMe && user.isModerator);
 
   Future<void> _checkGameRequests() async {
     if (!_isHost || _gameRequestDialogOpen || !mounted) return;
@@ -826,9 +852,7 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   Widget build(BuildContext context) {
     final room = _room;
-    final isHost = room.seats.any(
-      (seat) => seat.user?.isMe == true && seat.user?.isHost == true,
-    );
+    final isHost = room.members.any((user) => user.isMe && user.isHost);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
@@ -850,60 +874,93 @@ class _RoomScreenState extends State<RoomScreen> {
           ),
           child: SafeArea(
             maintainBottomViewPadding: true,
-            child: Column(
+            child: Stack(
               children: [
-                keyboardOpen
-                    ? const SizedBox.shrink()
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _RoomHeader(
-                            room: room,
-                            following: _following,
-                            onFollow: () =>
-                                setState(() => _following = !_following),
-                            onInvite: _inviteFriends,
-                            onGame: _openGames,
-                          ),
-                          const SizedBox(height: 10),
-                          _RoomMetaPills(room: room),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 250),
-                            child: _liveGift == null
-                                ? const SizedBox.shrink()
-                                : _LiveGiftBanner(
-                                    key: ValueKey(_liveGift),
-                                    gift: _liveGift!,
-                                  ),
-                          ),
-                          const SizedBox(height: 18),
-                          _SeatGrid(
-                            seats: room.seats,
-                            micOn: _micOn,
-                            onSeatTap: _seatAction,
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                      ),
-                Expanded(
-                  child: _ChatPanel(
-                    messages: _messages,
-                    controller: _chatController,
-                    scrollController: _scrollController,
-                    onInputTap: _openChatComposer,
-                    onGift: _openGifts,
+                if (room.backgroundUrl != null)
+                  Positioned.fill(
+                    child: Image.network(
+                      room.backgroundUrl!,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                ),
-                keyboardOpen
-                    ? const SizedBox.shrink()
-                    : _ControlBar(
-                        micOn: _micOn,
-                        onToggleMic: _toggleMic,
-                        reward: _reward,
-                        onReward: _claimReward,
-                        onGame: _openGames,
-                        onMore: isHost ? _roomSettings : _leaveRoom,
+                Column(
+                  children: [
+                    keyboardOpen
+                        ? const SizedBox.shrink()
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _RoomHeader(
+                                room: room,
+                                following: _following,
+                                onFollow: () =>
+                                    setState(() => _following = !_following),
+                                onInvite: _inviteFriends,
+                                onGame: _openGames,
+                              ),
+                              const SizedBox(height: 10),
+                              _RoomMetaPills(room: room),
+                              if ((room.description ?? '').isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.fromSTEB(
+                                    24,
+                                    8,
+                                    24,
+                                    0,
+                                  ),
+                                  child: Text(
+                                    room.description!,
+                                    textDirection: directionOf(
+                                      room.description!,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 250),
+                                child: _liveGift == null
+                                    ? const SizedBox.shrink()
+                                    : _LiveGiftBanner(
+                                        key: ValueKey(_liveGift),
+                                        gift: _liveGift!,
+                                      ),
+                              ),
+                              const SizedBox(height: 18),
+                              _SeatGrid(
+                                seats: room.seats,
+                                micOn: _micOn,
+                                onSeatTap: _seatAction,
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                          ),
+                    Expanded(
+                      child: _ChatPanel(
+                        messages: _messages,
+                        controller: _chatController,
+                        scrollController: _scrollController,
+                        onInputTap: _openChatComposer,
+                        onGift: _openGifts,
                       ),
+                    ),
+                    keyboardOpen
+                        ? const SizedBox.shrink()
+                        : _ControlBar(
+                            micOn: _micOn,
+                            onToggleMic: _toggleMic,
+                            reward: _reward,
+                            onReward: _claimReward,
+                            onGame: _openGames,
+                            onMore: isHost ? _roomSettings : _leaveRoom,
+                          ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -1279,7 +1336,7 @@ class _SeatTile extends StatelessWidget {
             ),
             const SizedBox(width: 2),
             Text(
-              formatCount(user.coins),
+              user.isMe ? formatCount(user.coins) : '',
               style: const TextStyle(
                 fontFamily: kFontFamily,
                 fontFamilyFallback: kFontFallback,

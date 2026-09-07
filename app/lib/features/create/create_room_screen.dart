@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
@@ -18,6 +19,9 @@ class CreateRoomScreen extends StatefulWidget {
 class _CreateRoomScreenState extends State<CreateRoomScreen> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
+  final _description = TextEditingController();
+  XFile? _image;
+  XFile? _background;
   String _language = 'EN';
   String _tag = 'chatting';
   bool _busy = false;
@@ -26,6 +30,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _description.dispose();
     super.dispose();
   }
 
@@ -37,12 +42,33 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     });
     final auth = AuthScope.of(context);
     try {
-      final room = await RoomRepository(
-        auth.api,
-        currentUserId: auth.publicId,
-      ).create(name: _name.text.trim(), language: _language, tag: _tag);
+      final room = await RoomRepository(auth.api, currentUserId: auth.publicId)
+          .create(
+            name: _name.text.trim(),
+            language: _language,
+            tag: _tag,
+            description: _description.text.trim(),
+          );
+      var completed = room;
+      final repository = RoomRepository(auth.api, currentUserId: auth.publicId);
+      if (_image != null) {
+        completed = await repository.uploadRoomImage(
+          room.id,
+          await _image!.readAsBytes(),
+          _image!.name,
+          'image',
+        );
+      }
+      if (_background != null) {
+        completed = await repository.uploadRoomImage(
+          room.id,
+          await _background!.readAsBytes(),
+          _background!.name,
+          'background',
+        );
+      }
       if (!mounted) return;
-      Navigator.of(context).pop(room);
+      Navigator.of(context).pop(completed);
     } on ApiException catch (error) {
       if (mounted) {
         setState(
@@ -90,6 +116,57 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                   if (name.length < 2) return l10n.createRoomNameShort;
                   return null;
                 },
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _description,
+                maxLength: 300,
+                maxLines: 3,
+                decoration: InputDecoration(labelText: l10n.roomDescription),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final file = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 88,
+                        );
+                        if (file != null && mounted) {
+                          setState(() => _image = file);
+                        }
+                      },
+                      icon: const Icon(Icons.image_rounded),
+                      label: Text(
+                        _image == null
+                            ? l10n.roomChooseImage
+                            : l10n.roomImageSelected,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final file = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 88,
+                        );
+                        if (file != null && mounted) {
+                          setState(() => _background = file);
+                        }
+                      },
+                      icon: const Icon(Icons.wallpaper_rounded),
+                      label: Text(
+                        _background == null
+                            ? l10n.roomChooseBackground
+                            : l10n.roomImageSelected,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 22),
               _Label(l10n.createRoomLanguage),

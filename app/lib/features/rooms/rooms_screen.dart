@@ -28,6 +28,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
   List<Room> _rooms = const [];
   bool _loaded = false;
   bool _loading = false;
+  Timer? _refreshTimer;
 
   @override
   void didChangeDependencies() {
@@ -35,6 +36,16 @@ class _RoomsScreenState extends State<RoomsScreen> {
     if (_loaded) return;
     _loaded = true;
     unawaited(_load());
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(_load()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -170,12 +181,16 @@ class _RoomCard extends StatelessWidget {
                 ),
                 child: Stack(
                   children: [
-                    const Center(
-                      child: Icon(
-                        Icons.graphic_eq_rounded,
-                        size: 34,
-                        color: Colors.white,
-                      ),
+                    Positioned.fill(
+                      child: room.imageUrl == null
+                          ? const Center(
+                              child: Icon(
+                                Icons.graphic_eq_rounded,
+                                size: 34,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Image.network(room.imageUrl!, fit: BoxFit.cover),
                     ),
                     Positioned(
                       left: 8,

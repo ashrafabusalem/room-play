@@ -21,8 +21,17 @@ class RoomRepository {
     required String name,
     required String language,
     required String tag,
+    String description = '',
   }) => _room(
-    _api.post('/rooms', body: {'name': name, 'language': language, 'tag': tag}),
+    _api.post(
+      '/rooms',
+      body: {
+        'name': name,
+        'language': language,
+        'tag': tag,
+        'description': description,
+      },
+    ),
   );
 
   Future<Room> join(String id) => _room(_api.post('/rooms/$id/join'));
@@ -60,6 +69,7 @@ class RoomRepository {
     required String language,
     required String tag,
     required bool isLocked,
+    String? description,
   }) => _room(
     _api.patch(
       '/rooms/$id/settings',
@@ -68,10 +78,29 @@ class RoomRepository {
         'language': language,
         'tag': tag,
         'is_locked': isLocked,
+        'description': ?description,
       },
     ),
   );
   Future<Room> close(String id) => _room(_api.delete('/rooms/$id'));
+  Future<Room> setModerator(String id, String userId, bool moderator) => _room(
+    _api.patch('/rooms/$id/moderators/$userId', body: {'moderator': moderator}),
+  );
+
+  Future<Room> uploadRoomImage(
+    String id,
+    List<int> bytes,
+    String filename,
+    String kind,
+  ) => _room(
+    _api.postMultipart(
+      '/rooms/$id/image',
+      bytes: bytes,
+      filename: filename,
+      field: 'file',
+      fields: {'kind': kind},
+    ),
+  );
 
   Future<List<ChatMessage>> messages(String id) async {
     final response = await _api.get('/rooms/$id/messages');

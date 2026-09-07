@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Room extends Model
 {
@@ -42,4 +43,6 @@ class Room extends Model
     public function members(): HasMany { return $this->hasMany(RoomMember::class); }
     public function seats(): HasMany { return $this->hasMany(RoomSeat::class)->orderBy('position'); }
     public function messages(): HasMany { return $this->hasMany(RoomMessage::class); }
+    public function imageUrl(): ?string { return $this->image_path ? Storage::disk('public')->url($this->image_path) : null; }
+    public function backgroundUrl(): ?string { return $this->background_path ? Storage::disk('public')->url($this->background_path) : null; }
 }

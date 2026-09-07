@@ -17,6 +17,7 @@ class AppUser {
     this.verified = false,
     this.micMuted = false,
     this.isHost = false,
+    this.isModerator = false,
     this.isMe = false,
     this.avatarUrl,
   });
@@ -28,6 +29,7 @@ class AppUser {
   final bool verified;
   final bool micMuted;
   final bool isHost;
+  final bool isModerator;
   final bool isMe;
   final String? avatarUrl;
 
@@ -39,6 +41,7 @@ class AppUser {
     verified: verified,
     micMuted: micMuted,
     isHost: isHost,
+    isModerator: isModerator,
     isMe: isMe,
     avatarUrl: avatarUrl,
   );
@@ -53,6 +56,7 @@ class AppUser {
     level: (json['level'] as num?)?.toInt() ?? 1,
     micMuted: json['mic_muted'] as bool? ?? false,
     isHost: json['is_host'] as bool? ?? false,
+    isModerator: json['is_moderator'] as bool? ?? false,
     isMe: json['id'] == currentUserId,
     avatarUrl: json['avatar_url'] as String?,
   );
@@ -117,6 +121,9 @@ class Room {
     this.isLocked = false,
     this.isClosed = false,
     this.stateVersion = 0,
+    this.description,
+    this.imageUrl,
+    this.backgroundUrl,
   });
 
   final String id;
@@ -133,6 +140,9 @@ class Room {
   final bool isLocked;
   final bool isClosed;
   final int stateVersion;
+  final String? description;
+  final String? imageUrl;
+  final String? backgroundUrl;
 
   Room copyWith({List<Seat>? seats, List<AppUser>? members}) => Room(
     id: id,
@@ -147,6 +157,9 @@ class Room {
     isLocked: isLocked,
     isClosed: isClosed,
     stateVersion: stateVersion,
+    description: description,
+    imageUrl: imageUrl,
+    backgroundUrl: backgroundUrl,
   );
 
   factory Room.fromJson(Map<String, dynamic> json, {String? currentUserId}) {
@@ -171,6 +184,9 @@ class Room {
       isLocked: json['is_locked'] as bool? ?? false,
       isClosed: json['is_closed'] as bool? ?? false,
       stateVersion: (json['state_version'] as num?)?.toInt() ?? 0,
+      description: json['description'] as String?,
+      imageUrl: json['image_url'] as String?,
+      backgroundUrl: json['background_url'] as String?,
     );
   }
 }

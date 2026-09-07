@@ -60,6 +60,7 @@ class ApiClient {
     required List<int> bytes,
     required String filename,
     String field = 'avatar',
+    Map<String, String> fields = const {},
   }) => _send(() async {
     final request = http.MultipartRequest('POST', _uri(path));
     request.headers.addAll({
@@ -70,6 +71,7 @@ class ApiClient {
     request.files.add(
       http.MultipartFile.fromBytes(field, bytes, filename: filename),
     );
+    request.fields.addAll(fields);
     return http.Response.fromStream(await _http.send(request));
   });
 

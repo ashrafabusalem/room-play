@@ -16,6 +16,9 @@ class RoomResource extends JsonResource
         return [
             'id' => $this->public_id,
             'name' => $this->name,
+            'description' => $this->description,
+            'image_url' => $this->imageUrl(),
+            'background_url' => $this->backgroundUrl(),
             'language' => $this->language,
             'tag' => $this->tag,
             'member_count' => $this->members->count(),
@@ -25,18 +28,23 @@ class RoomResource extends JsonResource
             'is_featured' => $this->is_featured,
             'state_version' => (int) $this->state_version,
             'host' => $this->user($this->host, true),
-            'members' => $this->members->take(8)->map(fn ($member) => $this->user($member->user, $member->role === 'host'))->values(),
+            'members' => $this->members->take(8)->map(fn ($member) => $this->user($member->user, $member->role))->values(),
             'seats' => $this->seats->map(fn ($seat) => [
                 'position' => $seat->position,
                 'is_locked' => $seat->is_locked,
                 'mic_muted' => $seat->mic_muted,
-                'user' => $seat->user ? $this->user($seat->user, $seat->user_id === $this->host_user_id) : null,
+                'user' => $seat->user ? $this->user($seat->user, $seat->user_id === $this->host_user_id ? 'host' : ($this->members->firstWhere('user_id', $seat->user_id)?->role ?? 'member')) : null,
             ])->values(),
         ];
     }
 
-    private function user($user, bool $isHost): array
+    private function user($user, string|bool $role): array
     {
-        return ['id' => $user->public_id, 'name' => $user->name, 'level' => $user->level, 'avatar_url' => $user->avatarUrl(), 'coins' => $user->wallet?->balance ?? 0, 'is_host' => $isHost];
+        $isHost = $role === true || $role === 'host';
+        $payload = ['id' => $user->public_id, 'name' => $user->name, 'level' => $user->level, 'avatar_url' => $user->avatarUrl(), 'is_host' => $isHost, 'is_moderator' => $role === 'moderator'];
+        if ($request = request()->user()) {
+            if ($request->id === $user->id) $payload['coins'] = $user->wallet?->balance ?? 0;
+        }
+        return $payload;
     }
 }

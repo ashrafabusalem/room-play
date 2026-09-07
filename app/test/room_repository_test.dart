@@ -7,7 +7,7 @@ import 'package:room_play/core/api/api_client.dart';
 import 'package:room_play/data/room_repository.dart';
 
 void main() {
-  test('creates a room and maps the host seat', () async {
+  test('creates a room without automatically seating the host', () async {
     late http.Request captured;
     final client = MockClient((request) async {
       captured = request;
@@ -27,12 +27,7 @@ void main() {
                 'position': 1,
                 'is_locked': false,
                 'mic_muted': true,
-                'user': {
-                  'id': 'me',
-                  'name': 'Ashraf',
-                  'level': 1,
-                  'is_host': true,
-                },
+                'user': null,
               },
             ],
           },
@@ -58,10 +53,11 @@ void main() {
       'name': 'Music Night',
       'language': 'AR',
       'tag': 'music',
+      'description': '',
     });
     expect(room.id, '123456');
-    expect(room.seats.single.user!.isMe, isTrue);
-    expect(room.seats.single.user!.isHost, isTrue);
+    expect(room.seats.single.user, isNull);
+    expect(room.members.single.isHost, isTrue);
   });
 
   test('claim reward keeps the returned wallet balance', () async {

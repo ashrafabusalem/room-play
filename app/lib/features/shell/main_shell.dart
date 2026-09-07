@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/direct_message_repository.dart';
 import '../../data/models.dart';
+import '../../data/social_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../create/create_screen.dart';
@@ -35,11 +36,92 @@ class _MainShellState extends State<MainShell> {
   int _messagesVersion = 0;
   int _profileVersion = 0;
   int _unread = 0;
+  Timer? _invitationTimer;
+  bool _invitationOpen = false;
+  final Set<String> _handledInvitations = {};
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     unawaited(_refreshUnread());
+    _invitationTimer ??= Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(_checkInvitations()),
+    );
+    unawaited(_checkInvitations());
+  }
+
+  Future<void> _checkInvitations() async {
+    if (_invitationOpen || !mounted) return;
+    final auth = AuthScope.maybeOf(context);
+    if (auth?.token == null) return;
+    try {
+      final repository = SocialRepository(auth!.api);
+      final invites = await repository.roomInvitations();
+      final pending = invites
+          .where((item) => !_handledInvitations.contains(item.id))
+          .firstOrNull;
+      if (pending == null || !mounted) return;
+      _invitationOpen = true;
+      _handledInvitations.add(pending.id);
+      final l = AppLocalizations.of(context);
+      final accept = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l.roomInvitationPopupTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (pending.room.imageUrl != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.network(
+                    pending.room.imageUrl!,
+                    height: 110,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                l.roomInvitationPopupBody(
+                  pending.inviter.name,
+                  pending.room.name,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l.roomInvitationDecline),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l.roomInvitationJoin),
+            ),
+          ],
+        ),
+      );
+      final room = await repository.respondRoomInvitation(
+        pending.id,
+        accept == true,
+      );
+      if (room != null && mounted) {
+        await Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => RoomScreen(room: room)));
+      }
+    } catch (_) {
+    } finally {
+      _invitationOpen = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _invitationTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _refreshUnread() async {

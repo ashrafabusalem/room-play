@@ -18,6 +18,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -44,6 +47,7 @@ class RoomController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:80'],
             'language' => ['required', Rule::in(['EN', 'AR'])],
             'tag' => ['sometimes', Rule::in(['chatting', 'gaming', 'music', 'party'])],
+            'description' => ['nullable', 'string', 'max:300'],
         ]);
 
         if (Room::where('host_user_id', $request->user()->id)->whereNull('closed_at')->exists()) {
@@ -54,7 +58,7 @@ class RoomController extends Controller
             $room = Room::create([...$data, 'host_user_id' => $request->user()->id]);
             RoomMember::create(['room_id' => $room->id, 'user_id' => $request->user()->id, 'role' => 'host']);
             foreach (range(1, $room->seat_count) as $position) {
-                RoomSeat::create(['room_id' => $room->id, 'position' => $position, 'user_id' => $position === 1 ? $request->user()->id : null]);
+                RoomSeat::create(['room_id' => $room->id, 'position' => $position]);
             }
 
             return $room;
@@ -111,7 +115,6 @@ class RoomController extends Controller
 
     public function leaveSeat(Request $request, Room $room): JsonResponse
     {
-        abort_if($room->host_user_id === $request->user()->id, 409, 'The host must remain seated.');
         RoomSeat::where('room_id', $room->id)->where('user_id', $request->user()->id)->update(['user_id' => null, 'mic_muted' => true]);
 
         return $this->state($room, true);
@@ -128,7 +131,7 @@ class RoomController extends Controller
 
     public function lockSeat(Request $request, Room $room, int $position): JsonResponse
     {
-        $this->assertHost($request, $room);
+        $this->assertModerator($request, $room);
         $data = $request->validate(['locked' => ['required', 'boolean']]);
         $seat = RoomSeat::where('room_id', $room->id)->where('position', $position)->firstOrFail();
         abort_if($data['locked'] && $seat->user_id, 409, 'Remove the occupant before locking this seat.');
@@ -139,7 +142,7 @@ class RoomController extends Controller
 
     public function removeMember(Request $request, Room $room, User $user): JsonResponse
     {
-        $this->assertHost($request, $room);
+        $this->assertModerator($request, $room);
         abort_if($user->id === $room->host_user_id, 422, 'The host cannot be removed.');
         abort_unless(RoomMember::where(['room_id' => $room->id, 'user_id' => $user->id])->exists(), 404);
         DB::transaction(function () use ($room, $user) {
@@ -152,7 +155,7 @@ class RoomController extends Controller
 
     public function banMember(Request $request, Room $room, User $user): JsonResponse
     {
-        $this->assertHost($request, $room);
+        $this->assertModerator($request, $room);
         abort_if($user->id === $room->host_user_id, 422, 'The host cannot be banned.');
         DB::transaction(function () use ($request, $room, $user) {
             RoomBan::updateOrCreate(['room_id' => $room->id, 'user_id' => $user->id], ['banned_by' => $request->user()->id]);
@@ -186,9 +189,39 @@ class RoomController extends Controller
             'language' => ['required', Rule::in(['EN', 'AR'])],
             'tag' => ['required', Rule::in(['chatting', 'gaming', 'music', 'party'])],
             'is_locked' => ['required', 'boolean'],
+            'description' => ['nullable', 'string', 'max:300'],
         ]);
         $room->update($data);
 
+        return $this->state($room, true);
+    }
+
+    public function uploadImage(Request $request, Room $room): JsonResponse
+    {
+        $this->assertHost($request, $room);
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(['image', 'background'])],
+            'file' => ['required', 'image', 'max:24576', 'dimensions:max_width=6000,max_height=6000'],
+        ]);
+        $kind = $data['kind'];
+        $file = $request->file('file');
+        $directory = Storage::disk('public')->path('rooms');
+        File::ensureDirectoryExists($directory, 0775);
+        $path = 'rooms/'.Str::uuid().'.'.($file->extension() ?: 'jpg');
+        File::copy($file->getRealPath(), Storage::disk('public')->path($path));
+        $column = $kind === 'image' ? 'image_path' : 'background_path';
+        if ($room->{$column}) Storage::disk('public')->delete($room->{$column});
+        $room->update([$column => $path]);
+        return $this->state($room, true);
+    }
+
+    public function moderator(Request $request, Room $room, User $user): JsonResponse
+    {
+        $this->assertHost($request, $room);
+        abort_if($user->id === $room->host_user_id, 422);
+        $data = $request->validate(['moderator' => ['required', 'boolean']]);
+        $member = RoomMember::where(['room_id' => $room->id, 'user_id' => $user->id])->firstOrFail();
+        $member->update(['role' => $data['moderator'] ? 'moderator' : 'member']);
         return $this->state($room, true);
     }
 
@@ -238,6 +271,13 @@ class RoomController extends Controller
     {
         $this->assertOpen($room);
         abort_unless($room->host_user_id === $request->user()->id, 403, 'Only the room host can do that.');
+    }
+
+    private function assertModerator(Request $request, Room $room): void
+    {
+        $this->assertOpen($room);
+        $allowed = $room->host_user_id === $request->user()->id || RoomMember::where(['room_id' => $room->id, 'user_id' => $request->user()->id, 'role' => 'moderator'])->exists();
+        abort_unless($allowed, 403, 'Only the room host or a moderator can do that.');
     }
 
     private function state(Room $room, bool $broadcast = false): JsonResponse

@@ -23,7 +23,7 @@ class RoomTest extends TestCase
 
         $room = Room::where('public_id', $response->json('room.id'))->firstOrFail();
         $this->assertDatabaseHas('room_members', ['room_id' => $room->id, 'user_id' => $host->id, 'role' => 'host']);
-        $this->assertDatabaseHas('room_seats', ['room_id' => $room->id, 'position' => 1, 'user_id' => $host->id]);
+        $this->assertDatabaseHas('room_seats', ['room_id' => $room->id, 'position' => 1, 'user_id' => null]);
     }
 
     public function test_member_must_join_before_taking_a_seat(): void
@@ -125,6 +125,32 @@ class RoomTest extends TestCase
         $this->deleteJson("/api/rooms/{$room->public_id}/members/{$member->public_id}")->assertOk();
         $this->assertDatabaseMissing('room_members', ['room_id' => $room->id, 'user_id' => $member->id]);
         $this->assertDatabaseHas('room_seats', ['room_id' => $room->id, 'position' => 2, 'user_id' => null]);
+    }
+
+    public function test_host_can_promote_a_moderator_with_limited_room_controls(): void
+    {
+        [$room, $host] = $this->room();
+        $moderator = User::factory()->create();
+        $member = User::factory()->create();
+        RoomMember::create(['room_id' => $room->id, 'user_id' => $moderator->id]);
+        RoomMember::create(['room_id' => $room->id, 'user_id' => $member->id]);
+
+        $this->actingAs($host, 'sanctum')->patchJson("/api/rooms/{$room->public_id}/moderators/{$moderator->public_id}", ['moderator' => true])
+            ->assertOk()->assertJsonPath('room.members.1.is_moderator', true);
+        $this->actingAs($moderator, 'sanctum')->patchJson("/api/rooms/{$room->public_id}/seats/3/lock", ['locked' => true])->assertOk();
+        $this->deleteJson("/api/rooms/{$room->public_id}/members/{$member->public_id}")->assertOk();
+        $this->patchJson("/api/rooms/{$room->public_id}/moderators/{$member->public_id}", ['moderator' => true])->assertForbidden();
+        $this->deleteJson("/api/rooms/{$room->public_id}")->assertForbidden();
+    }
+
+    public function test_other_members_cannot_see_a_users_gold_balance(): void
+    {
+        [$room, $host] = $this->room();
+        $member = User::factory()->create();
+        RoomMember::create(['room_id' => $room->id, 'user_id' => $member->id]);
+
+        $response = $this->actingAs($member, 'sanctum')->getJson("/api/rooms/{$room->public_id}")->assertOk();
+        $this->assertArrayNotHasKey('coins', $response->json('data.host'));
     }
 
     public function test_only_host_can_update_and_close_room(): void

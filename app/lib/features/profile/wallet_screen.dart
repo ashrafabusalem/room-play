@@ -108,7 +108,7 @@ class _WalletScreenState extends State<WalletScreen> {
                                   : AppColors.danger,
                             ),
                           ),
-                          title: Text(entry.description),
+                          title: Text(_entryTitle(context, entry)),
                           subtitle: Text(
                             entry.createdAt?.toLocal().toString().substring(
                                   0,
@@ -141,5 +141,22 @@ class _WalletScreenState extends State<WalletScreen> {
       parts.insert(0, digits.substring(end > 3 ? end - 3 : 0, end));
     }
     return '${value < 0 ? '-' : ''}${parts.join(',')}';
+  }
+
+  String _entryTitle(BuildContext context, CoinEntry entry) {
+    if (entry.type != 'gift_sent' && entry.type != 'gift_received') {
+      return entry.description;
+    }
+    final l = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final gift =
+        entry.metadata[locale == 'ar' ? 'gift_name_ar' : 'gift_name_en']
+            ?.toString() ??
+        '';
+    final emoji = entry.metadata['emoji']?.toString() ?? '🎁';
+    final name = entry.metadata['other_user_name']?.toString() ?? '';
+    return entry.type == 'gift_sent'
+        ? l.walletGiftSent(emoji, gift, name)
+        : l.walletGiftReceived(emoji, gift, name);
   }
 }

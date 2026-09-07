@@ -66,6 +66,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('/rooms/{room}/bans', [RoomController::class, 'bans']);
     Route::delete('/rooms/{room}/bans/{user:public_id}', [RoomController::class, 'unban'])->withoutScopedBindings();
     Route::patch('/rooms/{room}/settings', [RoomController::class, 'updateSettings']);
+    Route::post('/rooms/{room}/image', [RoomController::class, 'uploadImage'])->middleware('throttle:10,1');
+    Route::patch('/rooms/{room}/moderators/{user:public_id}', [RoomController::class, 'moderator'])->withoutScopedBindings();
     Route::delete('/rooms/{room}', [RoomController::class, 'close']);
     Route::get('/rooms/{room}/messages', [RoomController::class, 'messages']);
     Route::post('/rooms/{room}/messages', [RoomController::class, 'sendMessage'])->middleware('throttle:60,1');

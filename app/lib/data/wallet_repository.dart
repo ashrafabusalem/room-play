@@ -7,18 +7,24 @@ class CoinEntry {
     required this.balanceAfter,
     required this.description,
     required this.createdAt,
+    required this.type,
+    this.metadata = const {},
   });
   final String reference;
   final int amount;
   final int balanceAfter;
   final String description;
   final DateTime? createdAt;
+  final String type;
+  final Map<String, dynamic> metadata;
   factory CoinEntry.fromJson(Map<String, dynamic> json) => CoinEntry(
     reference: json['reference'] as String? ?? '',
     amount: (json['amount'] as num?)?.toInt() ?? 0,
     balanceAfter: (json['balance_after'] as num?)?.toInt() ?? 0,
     description: json['description'] as String? ?? '',
     createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+    type: json['type'] as String? ?? '',
+    metadata: json['metadata'] as Map<String, dynamic>? ?? const {},
   );
 }
 

@@ -19,6 +19,7 @@ class WalletController extends Controller
                 'reference' => $item->reference, 'amount' => $item->amount,
                 'balance_after' => $item->balance_after, 'type' => $item->type,
                 'description' => $item->description, 'created_at' => $item->created_at->toISOString(),
+                'metadata' => $item->metadata,
             ])->values(),
             'next_page_url' => $transactions->nextPageUrl(),
         ]);

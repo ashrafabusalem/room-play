@@ -32,7 +32,7 @@ class RoomInvitationController extends Controller
     public function store(Request $request, Room $room, User $user): JsonResponse
     {
         abort_if($room->closed_at, 404);
-        abort_unless(RoomMember::where(['room_id' => $room->id, 'user_id' => $request->user()->id])->exists(), 403, 'Join the room before inviting friends.');
+        abort_unless(RoomMember::where(['room_id' => $room->id, 'user_id' => $request->user()->id])->whereIn('role', ['host', 'moderator'])->exists(), 403, 'Only the host or a moderator can invite members.');
         abort_if($request->user()->is($user), 422, 'You are already here.');
         abort_if(RoomMember::where(['room_id' => $room->id, 'user_id' => $user->id])->exists(), 409, 'This friend is already in the room.');
         abort_unless($this->areFriends($request->user(), $user), 403, 'You can only invite friends.');
