@@ -72,6 +72,7 @@
   "roomSeatOpen": "شاغر",
   "roomSeatLocked": "مقفل",
   "roomTakeSeat": "الجلوس هنا",
+  "roomLeaveSeat": "مغادرة المقعد",
   "roomLockSeat": "قفل المقعد",
   "roomUnlockSeat": "فتح المقعد",
   "roomViewProfile": "عرض الملف الشخصي",

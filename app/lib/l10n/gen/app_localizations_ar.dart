@@ -199,6 +199,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomTakeSeat => 'الجلوس هنا';
 
   @override
+  String get roomLeaveSeat => 'مغادرة المقعد';
+
+  @override
   String get roomLockSeat => 'قفل المقعد';
 
   @override

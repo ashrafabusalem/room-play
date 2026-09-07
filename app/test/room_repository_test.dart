@@ -84,4 +84,41 @@ void main() {
     expect(status.reward, 5);
     expect(status.balance, 15);
   });
+
+  test('leaving a seat uses the room seat endpoint', () async {
+    late http.Request captured;
+    final client = MockClient((request) async {
+      captured = request;
+      return _roomResponse();
+    });
+    final repository = RoomRepository(
+      ApiClient(httpClient: client, baseUrl: 'https://api.roomsplay.com'),
+      currentUserId: 'me',
+    );
+
+    await repository.leaveSeat('123456');
+
+    expect(captured.method, 'DELETE');
+    expect(captured.url.path, '/api/rooms/123456/seat');
+  });
 }
+
+http.Response _roomResponse() => http.Response(
+  jsonEncode({
+    'room': {
+      'id': '123456',
+      'name': 'Music Night',
+      'language': 'EN',
+      'tag': 'music',
+      'member_count': 1,
+      'members': [
+        {'id': 'me', 'name': 'Ashraf', 'level': 1},
+      ],
+      'seats': [
+        {'position': 1, 'is_locked': false, 'mic_muted': true, 'user': null},
+      ],
+    },
+  }),
+  200,
+  headers: {'content-type': 'application/json'},
+);

@@ -200,6 +200,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomTakeSeat => 'Take this seat';
 
   @override
+  String get roomLeaveSeat => 'Leave seat';
+
+  @override
   String get roomLockSeat => 'Lock seat';
 
   @override

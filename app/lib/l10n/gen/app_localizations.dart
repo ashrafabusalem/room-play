@@ -434,6 +434,12 @@ abstract class AppLocalizations {
   /// **'Take this seat'**
   String get roomTakeSeat;
 
+  /// No description provided for @roomLeaveSeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave seat'**
+  String get roomLeaveSeat;
+
   /// No description provided for @roomLockSeat.
   ///
   /// In en, this message translates to:

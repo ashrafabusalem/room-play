@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -83,10 +84,7 @@ class _RoomScreenState extends State<RoomScreen> {
       await _loadReward();
       final messages = await _rooms!.messages(_room.id);
       if (mounted) setState(() => _messages = messages);
-      if (!_welcomeShown && mounted) {
-        _welcomeShown = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) => _showWelcome());
-      }
+      if (!_welcomeShown && mounted) unawaited(_showWelcomeOnce());
       _messageRefreshTimer ??= Timer.periodic(
         const Duration(seconds: 2),
         (_) => unawaited(_refreshMessages()),
@@ -133,7 +131,16 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
-  Future<void> _showWelcome() => _showRoomInfo(welcome: true);
+  Future<void> _showWelcomeOnce() async {
+    _welcomeShown = true;
+    final auth = AuthScope.of(context);
+    final preferences = await SharedPreferences.getInstance();
+    final key = 'room_welcome_seen_${auth.publicId ?? 'guest'}_${_room.id}';
+    if (preferences.getBool(key) == true) return;
+    await preferences.setBool(key, true);
+    if (!mounted) return;
+    await _showRoomInfo(welcome: true);
+  }
 
   Future<void> _showRoomInfo({bool welcome = false}) async {
     if (!mounted) return;
@@ -199,7 +206,10 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
             if (!_isHost)
               ListTile(
-                leading: const Icon(Icons.logout_rounded, color: AppColors.danger),
+                leading: const Icon(
+                  Icons.logout_rounded,
+                  color: AppColors.danger,
+                ),
                 title: Text(l.roomLeaveRoom),
                 onTap: () => Navigator.pop(sheetContext, 'leave'),
               ),
@@ -220,9 +230,8 @@ class _RoomScreenState extends State<RoomScreen> {
     );
     if (file == null || !mounted || _rooms == null) return;
     final l = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l.roomImageUploading)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l.roomImageUploading)));
     try {
       final room = await _rooms!.uploadRoomImage(
         _room.id,
@@ -232,15 +241,13 @@ class _RoomScreenState extends State<RoomScreen> {
       );
       if (mounted) {
         setState(() => _room = room);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.roomImageUpdated)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.roomImageUpdated)));
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.roomImageUploadFailed)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.roomImageUploadFailed)));
       }
     }
   }
@@ -314,10 +321,50 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
+  Future<void> _leaveSeat() async {
+    if (_seatRequestInFlight) return;
+    final occupied = _room.seats.any((seat) => seat.user?.isMe == true);
+    if (!occupied) return;
+    final previousRoom = _room;
+    final previousMicOn = _micOn;
+    _seatRequestInFlight = true;
+    setState(() {
+      _micOn = false;
+      _room = _room.copyWith(
+        seats: _room.seats
+            .map(
+              (seat) => seat.user?.isMe == true
+                  ? seat.copyWith(clearUser: true)
+                  : seat,
+            )
+            .toList(growable: false),
+      );
+    });
+    if (_rooms == null) {
+      _seatRequestInFlight = false;
+      return;
+    }
+    try {
+      final room = await _rooms!.leaveSeat(_room.id);
+      if (mounted) setState(() => _room = room);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _room = previousRoom;
+          _micOn = previousMicOn;
+        });
+      }
+    } finally {
+      _seatRequestInFlight = false;
+    }
+  }
+
   Future<void> _seatAction(Seat seat) async {
     final isHost = _isHost;
     final canModerate = isHost || _isModerator;
-    if (!canModerate) return _takeSeat(seat);
+    if (!canModerate) {
+      return seat.user?.isMe == true ? _leaveSeat() : _takeSeat(seat);
+    }
     final l = AppLocalizations.of(context);
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -330,6 +377,12 @@ class _RoomScreenState extends State<RoomScreen> {
                 leading: const Icon(Icons.event_seat_rounded),
                 title: Text(l.roomTakeSeat),
                 onTap: () => Navigator.pop(context, 'take'),
+              ),
+            if (seat.user?.isMe == true)
+              ListTile(
+                leading: const Icon(Icons.event_seat_outlined),
+                title: Text(l.roomLeaveSeat),
+                onTap: () => Navigator.pop(context, 'leave-seat'),
               ),
             if (seat.user == null)
               ListTile(
@@ -383,6 +436,7 @@ class _RoomScreenState extends State<RoomScreen> {
     );
     if (!mounted || action == null) return;
     if (action == 'take') return _takeSeat(seat);
+    if (action == 'leave-seat') return _leaveSeat();
     if (action == 'profile') {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(

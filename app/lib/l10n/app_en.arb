@@ -82,6 +82,7 @@
   "roomSeatOpen": "Open",
   "roomSeatLocked": "Locked",
   "roomTakeSeat": "Take this seat",
+  "roomLeaveSeat": "Leave seat",
   "roomLockSeat": "Lock seat",
   "roomUnlockSeat": "Unlock seat",
   "roomViewProfile": "View profile",
