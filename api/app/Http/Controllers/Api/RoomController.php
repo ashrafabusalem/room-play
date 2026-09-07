@@ -208,7 +208,7 @@ class RoomController extends Controller
         $directory = Storage::disk('public')->path('rooms');
         File::ensureDirectoryExists($directory, 0775);
         $path = 'rooms/'.Str::uuid().'.'.($file->extension() ?: 'jpg');
-        File::copy($file->getRealPath(), Storage::disk('public')->path($path));
+        abort_unless(File::copy($file->getRealPath(), Storage::disk('public')->path($path)), 500, 'The room image could not be saved.');
         $column = $kind === 'image' ? 'image_path' : 'background_path';
         if ($room->{$column}) Storage::disk('public')->delete($room->{$column});
         $room->update([$column => $path]);

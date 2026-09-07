@@ -17,6 +17,8 @@ class RoomRepository {
         .toList(growable: false);
   }
 
+  Future<Room> show(String id) => _room(_api.get('/rooms/$id'));
+
   Future<Room> create({
     required String name,
     required String language,

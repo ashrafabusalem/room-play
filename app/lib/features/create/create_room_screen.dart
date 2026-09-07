@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -22,6 +24,8 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   final _description = TextEditingController();
   XFile? _image;
   XFile? _background;
+  Uint8List? _imageBytes;
+  Uint8List? _backgroundBytes;
   String _language = 'EN';
   String _tag = 'chatting';
   bool _busy = false;
@@ -51,21 +55,25 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
           );
       var completed = room;
       final repository = RoomRepository(auth.api, currentUserId: auth.publicId);
-      if (_image != null) {
-        completed = await repository.uploadRoomImage(
-          room.id,
-          await _image!.readAsBytes(),
-          _image!.name,
-          'image',
-        );
+      if (_image != null && _imageBytes != null) {
+        try {
+          completed = await repository.uploadRoomImage(
+            room.id,
+            _imageBytes!,
+            _image!.name,
+            'image',
+          );
+        } catch (_) {}
       }
-      if (_background != null) {
-        completed = await repository.uploadRoomImage(
-          room.id,
-          await _background!.readAsBytes(),
-          _background!.name,
-          'background',
-        );
+      if (_background != null && _backgroundBytes != null) {
+        try {
+          completed = await repository.uploadRoomImage(
+            room.id,
+            _backgroundBytes!,
+            _background!.name,
+            'background',
+          );
+        } catch (_) {}
       }
       if (!mounted) return;
       Navigator.of(context).pop(completed);
@@ -125,6 +133,26 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                 decoration: InputDecoration(labelText: l10n.roomDescription),
               ),
               const SizedBox(height: 10),
+              if (_imageBytes != null || _backgroundBytes != null)
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ImagePreview(
+                        bytes: _imageBytes,
+                        label: l10n.roomChooseImage,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ImagePreview(
+                        bytes: _backgroundBytes,
+                        label: l10n.roomChooseBackground,
+                      ),
+                    ),
+                  ],
+                ),
+              if (_imageBytes != null || _backgroundBytes != null)
+                const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -135,7 +163,13 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                           imageQuality: 88,
                         );
                         if (file != null && mounted) {
-                          setState(() => _image = file);
+                          final bytes = await file.readAsBytes();
+                          if (mounted) {
+                            setState(() {
+                              _image = file;
+                              _imageBytes = bytes;
+                            });
+                          }
                         }
                       },
                       icon: const Icon(Icons.image_rounded),
@@ -155,7 +189,13 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                           imageQuality: 88,
                         );
                         if (file != null && mounted) {
-                          setState(() => _background = file);
+                          final bytes = await file.readAsBytes();
+                          if (mounted) {
+                            setState(() {
+                              _background = file;
+                              _backgroundBytes = bytes;
+                            });
+                          }
                         }
                       },
                       icon: const Icon(Icons.wallpaper_rounded),
@@ -217,6 +257,36 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
       ),
     );
   }
+}
+
+class _ImagePreview extends StatelessWidget {
+  const _ImagePreview({required this.bytes, required this.label});
+  final Uint8List? bytes;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      AspectRatio(
+        aspectRatio: 16 / 9,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: bytes == null
+              ? const ColoredBox(color: AppColors.surfaceHigh)
+              : Image.memory(bytes!, fit: BoxFit.cover),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Row(
+        children: [
+          const Icon(Icons.check_circle_rounded, size: 15, color: AppColors.success),
+          const SizedBox(width: 4),
+          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        ],
+      ),
+    ],
+  );
 }
 
 class _Label extends StatelessWidget {

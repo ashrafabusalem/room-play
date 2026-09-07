@@ -346,5 +346,13 @@
   "errorUnexpected": "Something went wrong. Please try again.",
   "@errorUnexpected": {
     "description": "Last-resort message when the failure has no useful detail. Never show a status code or a stack trace to a user."
-  }
+  },
+  "roomWelcomeTitle": "Welcome to {name}",
+  "@roomWelcomeTitle": {"placeholders": {"name": {"type": "String"}}},
+  "roomWelcomeContinue": "Enter room",
+  "roomInformation": "Room information",
+  "roomNoDescription": "Welcome to the room.",
+  "roomImageUploading": "Uploading room image…",
+  "roomImageUpdated": "Room image updated.",
+  "roomImageUploadFailed": "Couldn’t upload that image. Choose a JPG or PNG up to 24 MB."
 }

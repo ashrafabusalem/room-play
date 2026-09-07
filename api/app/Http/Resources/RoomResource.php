@@ -28,7 +28,7 @@ class RoomResource extends JsonResource
             'is_featured' => $this->is_featured,
             'state_version' => (int) $this->state_version,
             'host' => $this->user($this->host, true),
-            'members' => $this->members->take(8)->map(fn ($member) => $this->user($member->user, $member->role))->values(),
+            'members' => $this->members->map(fn ($member) => $this->user($member->user, $member->role))->values(),
             'seats' => $this->seats->map(fn ($seat) => [
                 'position' => $seat->position,
                 'is_locked' => $seat->is_locked,

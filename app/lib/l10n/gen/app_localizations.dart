@@ -1812,6 +1812,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get errorUnexpected;
+
+  /// No description provided for @roomWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to {name}'**
+  String roomWelcomeTitle(String name);
+
+  /// No description provided for @roomWelcomeContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter room'**
+  String get roomWelcomeContinue;
+
+  /// No description provided for @roomInformation.
+  ///
+  /// In en, this message translates to:
+  /// **'Room information'**
+  String get roomInformation;
+
+  /// No description provided for @roomNoDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to the room.'**
+  String get roomNoDescription;
+
+  /// No description provided for @roomImageUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading room image…'**
+  String get roomImageUploading;
+
+  /// No description provided for @roomImageUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Room image updated.'**
+  String get roomImageUpdated;
+
+  /// No description provided for @roomImageUploadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t upload that image. Choose a JPG or PNG up to 24 MB.'**
+  String get roomImageUploadFailed;
 }
 
 class _AppLocalizationsDelegate

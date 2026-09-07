@@ -941,4 +941,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'Something went wrong. Please try again.';
+
+  @override
+  String roomWelcomeTitle(String name) {
+    return 'Welcome to $name';
+  }
+
+  @override
+  String get roomWelcomeContinue => 'Enter room';
+
+  @override
+  String get roomInformation => 'Room information';
+
+  @override
+  String get roomNoDescription => 'Welcome to the room.';
+
+  @override
+  String get roomImageUploading => 'Uploading room image…';
+
+  @override
+  String get roomImageUpdated => 'Room image updated.';
+
+  @override
+  String get roomImageUploadFailed =>
+      'Couldn’t upload that image. Choose a JPG or PNG up to 24 MB.';
 }

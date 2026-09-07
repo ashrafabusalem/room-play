@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -55,8 +56,10 @@ class _RoomScreenState extends State<RoomScreen> {
   Timer? _rewardTimer;
   Timer? _gameRequestTimer;
   Timer? _messageRefreshTimer;
+  Timer? _stateRefreshTimer;
   bool _messageSending = false;
   bool _gameRequestDialogOpen = false;
+  bool _welcomeShown = false;
 
   @override
   void didChangeDependencies() {
@@ -80,9 +83,17 @@ class _RoomScreenState extends State<RoomScreen> {
       await _loadReward();
       final messages = await _rooms!.messages(_room.id);
       if (mounted) setState(() => _messages = messages);
+      if (!_welcomeShown && mounted) {
+        _welcomeShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _showWelcome());
+      }
       _messageRefreshTimer ??= Timer.periodic(
         const Duration(seconds: 2),
         (_) => unawaited(_refreshMessages()),
+      );
+      _stateRefreshTimer ??= Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => unawaited(_refreshRoomState()),
       );
       await _realtime!.listen(
         _room.id,
@@ -120,6 +131,131 @@ class _RoomScreenState extends State<RoomScreen> {
       if (!_joined.isCompleted) _joined.complete(false);
       return false;
     }
+  }
+
+  Future<void> _showWelcome() => _showRoomInfo(welcome: true);
+
+  Future<void> _showRoomInfo({bool welcome = false}) async {
+    if (!mounted) return;
+    final l = AppLocalizations.of(context);
+    final image = _room.backgroundUrl ?? _room.imageUrl;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(welcome ? l.roomWelcomeTitle(_room.name) : _room.name),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (image != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.network(
+                    image,
+                    width: double.infinity,
+                    height: 180,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              if (image != null) const SizedBox(height: 16),
+              Text(
+                (_room.description ?? '').isEmpty
+                    ? l.roomNoDescription
+                    : _room.description!,
+                textDirection: directionOf(_room.description ?? ''),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l.roomWelcomeContinue),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _moreMenu() async {
+    final l = AppLocalizations.of(context);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.info_outline_rounded),
+              title: Text(l.roomInformation),
+              onTap: () => Navigator.pop(sheetContext, 'info'),
+            ),
+            if (_isHost)
+              ListTile(
+                leading: const Icon(Icons.settings_rounded),
+                title: Text(l.roomSettingsTitle),
+                onTap: () => Navigator.pop(sheetContext, 'settings'),
+              ),
+            if (!_isHost)
+              ListTile(
+                leading: const Icon(Icons.logout_rounded, color: AppColors.danger),
+                title: Text(l.roomLeaveRoom),
+                onTap: () => Navigator.pop(sheetContext, 'leave'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'info') await _showRoomInfo();
+    if (action == 'settings') await _roomSettings();
+    if (action == 'leave') await _leaveRoom();
+  }
+
+  Future<void> _changeRoomImage(String kind) async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 88,
+    );
+    if (file == null || !mounted || _rooms == null) return;
+    final l = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l.roomImageUploading)),
+    );
+    try {
+      final room = await _rooms!.uploadRoomImage(
+        _room.id,
+        await file.readAsBytes(),
+        file.name,
+        kind,
+      );
+      if (mounted) {
+        setState(() => _room = room);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.roomImageUpdated)),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.roomImageUploadFailed)),
+        );
+      }
+    }
+  }
+
+  Future<void> _refreshRoomState() async {
+    if (_rooms == null || _seatRequestInFlight || !mounted) return;
+    try {
+      final room = await _rooms!.show(_room.id);
+      if (!mounted || _seatRequestInFlight) return;
+      if (room.isClosed) {
+        Navigator.of(context).maybePop();
+      } else if (room.stateVersion >= _room.stateVersion) {
+        setState(() => _room = room);
+      }
+    } catch (_) {}
   }
 
   Future<void> _refreshMessages() async {
@@ -340,6 +476,18 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.image_rounded),
+                  title: Text(l.roomChooseImage),
+                  onTap: () => Navigator.pop(dialogContext, 'image'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.wallpaper_rounded),
+                  title: Text(l.roomChooseBackground),
+                  onTap: () => Navigator.pop(dialogContext, 'background'),
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.block_rounded),
                   title: Text(l.roomBannedUsers),
                   trailing: Icon(
@@ -379,6 +527,10 @@ class _RoomScreenState extends State<RoomScreen> {
     if (!mounted || action == null) return;
     if (action == 'bans') {
       await _manageRoomBans();
+      return;
+    }
+    if (action == 'image' || action == 'background') {
+      await _changeRoomImage(action);
       return;
     }
     if (action == 'close') {
@@ -526,6 +678,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _rewardTimer?.cancel();
     _gameRequestTimer?.cancel();
     _messageRefreshTimer?.cancel();
+    _stateRefreshTimer?.cancel();
     super.dispose();
   }
 
@@ -883,7 +1036,6 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   Widget build(BuildContext context) {
     final room = _room;
-    final isHost = room.members.any((user) => user.isMe && user.isHost);
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
@@ -931,34 +1083,13 @@ class _RoomScreenState extends State<RoomScreen> {
                               ),
                               const SizedBox(height: 10),
                               _RoomMetaPills(room: room),
-                              if ((room.description ?? '').isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.fromSTEB(
-                                    24,
-                                    8,
-                                    24,
-                                    0,
-                                  ),
-                                  child: Text(
-                                    room.description!,
-                                    textDirection: directionOf(
-                                      room.description!,
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
                               const SizedBox(height: 18),
                               _SeatGrid(
                                 seats: room.seats,
                                 micOn: _micOn,
                                 onSeatTap: _seatAction,
                               ),
+                              _WaitingParticipants(room: room),
                               const SizedBox(height: 16),
                             ],
                           ),
@@ -979,7 +1110,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             reward: _reward,
                             onReward: _claimReward,
                             onGame: _openGames,
-                            onMore: isHost ? _roomSettings : _leaveRoom,
+                            onMore: _moreMenu,
                           ),
                   ],
                 ),
@@ -1179,18 +1310,22 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                       ),
                     ),
                   ),
-                Center(
+                Align(
+                  alignment: const Alignment(0, .68),
                   child: Transform.scale(
                     scale: entrance,
                     child: Container(
-                      constraints: const BoxConstraints(maxWidth: 330),
+                      constraints: const BoxConstraints(maxWidth: 310),
                       margin: const EdgeInsets.symmetric(horizontal: 24),
-                      padding: const EdgeInsets.all(22),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [AppColors.primary, AppColors.accent],
                         ),
-                        borderRadius: BorderRadius.circular(28),
+                        borderRadius: BorderRadius.circular(999),
                         boxShadow: const [
                           BoxShadow(
                             color: Colors.black45,
@@ -1199,25 +1334,15 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                           ),
                         ],
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            gift.emoji,
-                            style: const TextStyle(fontSize: 96),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            textDirection: directionOf(label),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        textDirection: directionOf(label),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
@@ -1268,6 +1393,67 @@ class _RoomMetaPills extends StatelessWidget {
 }
 
 // ------------------------------------------------------------- seat grid
+
+class _WaitingParticipants extends StatelessWidget {
+  const _WaitingParticipants({required this.room});
+  final Room room;
+
+  @override
+  Widget build(BuildContext context) {
+    final seated = room.seats
+        .map((seat) => seat.user?.id)
+        .whereType<String>()
+        .toSet();
+    final waiting = room.members
+        .where((user) => !seated.contains(user.id))
+        .toList(growable: false);
+    if (waiting.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 58,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+        itemCount: waiting.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final user = waiting[index];
+          return GestureDetector(
+            onTap: user.isMe
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PublicProfileScreen(userId: user.id),
+                    ),
+                  ),
+            child: Column(
+              children: [
+                AvatarCircle(
+                  user: user,
+                  size: 38,
+                  ringColor: user.isHost
+                      ? AppColors.warning
+                      : user.isModerator
+                      ? AppColors.accent
+                      : null,
+                ),
+                SizedBox(
+                  width: 54,
+                  child: Text(
+                    user.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 10),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class _SeatGrid extends StatelessWidget {
   const _SeatGrid({

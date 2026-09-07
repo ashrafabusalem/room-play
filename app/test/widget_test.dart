@@ -134,6 +134,8 @@ void main() {
 
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave room'));
+    await tester.pumpAndSettle();
     expect(find.text('Leave this room?'), findsOneWidget);
     expect(find.text('Leave room'), findsOneWidget);
   });

@@ -936,4 +936,28 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorUnexpected => 'حدث خطأ ما. يرجى المحاولة مجدداً.';
+
+  @override
+  String roomWelcomeTitle(String name) {
+    return 'مرحباً بك في $name';
+  }
+
+  @override
+  String get roomWelcomeContinue => 'دخول الغرفة';
+
+  @override
+  String get roomInformation => 'معلومات الغرفة';
+
+  @override
+  String get roomNoDescription => 'مرحباً بك في الغرفة.';
+
+  @override
+  String get roomImageUploading => 'جارٍ رفع صورة الغرفة…';
+
+  @override
+  String get roomImageUpdated => 'تم تحديث صورة الغرفة.';
+
+  @override
+  String get roomImageUploadFailed =>
+      'تعذر رفع الصورة. اختر صورة JPG أو PNG بحجم لا يتجاوز 24 ميغابايت.';
 }

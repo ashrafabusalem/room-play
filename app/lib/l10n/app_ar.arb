@@ -325,5 +325,13 @@
   "errorNetwork": "تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مجدداً.",
   "errorTimeout": "استغرق الخادم وقتاً طويلاً في الرد. حاول مجدداً.",
   "errorTooManyRequests": "محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.",
-  "errorUnexpected": "حدث خطأ ما. يرجى المحاولة مجدداً."
+  "errorUnexpected": "حدث خطأ ما. يرجى المحاولة مجدداً.",
+  "roomWelcomeTitle": "مرحباً بك في {name}",
+  "@roomWelcomeTitle": {"placeholders": {"name": {"type": "String"}}},
+  "roomWelcomeContinue": "دخول الغرفة",
+  "roomInformation": "معلومات الغرفة",
+  "roomNoDescription": "مرحباً بك في الغرفة.",
+  "roomImageUploading": "جارٍ رفع صورة الغرفة…",
+  "roomImageUpdated": "تم تحديث صورة الغرفة.",
+  "roomImageUploadFailed": "تعذر رفع الصورة. اختر صورة JPG أو PNG بحجم لا يتجاوز 24 ميغابايت."
 }
