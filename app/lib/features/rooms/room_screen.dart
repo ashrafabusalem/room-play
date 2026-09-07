@@ -732,6 +732,15 @@ class _RoomScreenState extends State<RoomScreen> {
               }
             });
             _scrollToNewest();
+            _showGift(
+              LiveGift(
+                emoji: gift.emoji,
+                nameEn: gift.name,
+                nameAr: gift.name,
+                senderName: auth.name ?? '',
+                recipientName: recipient.name,
+              ),
+            );
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
@@ -944,15 +953,6 @@ class _RoomScreenState extends State<RoomScreen> {
                                     ),
                                   ),
                                 ),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 250),
-                                child: _liveGift == null
-                                    ? const SizedBox.shrink()
-                                    : _LiveGiftBanner(
-                                        key: ValueKey(_liveGift),
-                                        gift: _liveGift!,
-                                      ),
-                              ),
                               const SizedBox(height: 18),
                               _SeatGrid(
                                 seats: room.seats,
@@ -983,6 +983,13 @@ class _RoomScreenState extends State<RoomScreen> {
                           ),
                   ],
                 ),
+                if (_liveGift != null)
+                  Positioned.fill(
+                    child: _GiftCelebration(
+                      key: ValueKey(_liveGift),
+                      gift: _liveGift!,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1095,42 +1102,130 @@ class _RoomHeader extends StatelessWidget {
   }
 }
 
-class _LiveGiftBanner extends StatelessWidget {
-  const _LiveGiftBanner({super.key, required this.gift});
+class _GiftCelebration extends StatefulWidget {
+  const _GiftCelebration({super.key, required this.gift});
   final LiveGift gift;
+
+  @override
+  State<_GiftCelebration> createState() => _GiftCelebrationState();
+}
+
+class _GiftCelebrationState extends State<_GiftCelebration>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 4),
+  )..forward();
+
+  static const _particles = <(double, double, double)>[
+    (-.88, -.72, 30),
+    (-.55, -.88, 42),
+    (-.18, -.70, 28),
+    (.25, -.90, 38),
+    (.68, -.68, 32),
+    (.90, -.35, 44),
+    (-.92, -.20, 40),
+    (-.65, .12, 28),
+    (.72, .08, 36),
+    (.92, .30, 30),
+    (-.85, .50, 34),
+    (-.42, .72, 42),
+    (.02, .82, 30),
+    (.48, .68, 40),
+    (.82, .55, 28),
+  ];
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final gift = widget.gift;
     final name = gift.name(Localizations.localeOf(context).languageCode);
-    return Container(
-      margin: const EdgeInsetsDirectional.fromSTEB(20, 10, 20, 0),
-      padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 10),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.primary, AppColors.accent],
-        ),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(gift.emoji, style: const TextStyle(fontSize: 28)),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              l.giftLive(gift.senderName, name, gift.recipientName),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textDirection: directionOf(
-                l.giftLive(gift.senderName, name, gift.recipientName),
-              ),
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
+    final label = l.giftLive(gift.senderName, name, gift.recipientName);
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final progress = _controller.value;
+          final fade = progress < .78 ? 1.0 : (1 - progress) / .22;
+          final entrance = Curves.elasticOut.transform(
+            (progress / .32).clamp(0.0, 1.0),
+          );
+          return Opacity(
+            opacity: fade.clamp(0.0, 1.0),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ColoredBox(color: Colors.black.withValues(alpha: .28)),
+                ),
+                for (var i = 0; i < _particles.length; i++)
+                  Align(
+                    alignment: Alignment(
+                      _particles[i].$1,
+                      _particles[i].$2 - progress * .18,
+                    ),
+                    child: Transform.scale(
+                      scale: Curves.easeOutBack.transform(
+                        ((progress - i * .018) / .30).clamp(0.0, 1.0),
+                      ),
+                      child: Text(
+                        gift.emoji,
+                        style: TextStyle(fontSize: _particles[i].$3),
+                      ),
+                    ),
+                  ),
+                Center(
+                  child: Transform.scale(
+                    scale: entrance,
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 330),
+                      margin: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [AppColors.primary, AppColors.accent],
+                        ),
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black45,
+                            blurRadius: 30,
+                            spreadRadius: 4,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            gift.emoji,
+                            style: const TextStyle(fontSize: 96),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            textDirection: directionOf(label),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
