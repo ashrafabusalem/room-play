@@ -235,6 +235,7 @@ class Game {
 
 class ChatMessage {
   const ChatMessage({
+    this.id = '',
     this.sender,
     required this.text,
     this.isSystem = false,
@@ -245,6 +246,7 @@ class ChatMessage {
   });
 
   final AppUser? sender;
+  final String id;
   final String text;
   final bool isSystem;
   final String? giftEmoji;
@@ -263,6 +265,7 @@ class ChatMessage {
     final rawSender = json['sender'];
     final gift = json['gift'] as Map<String, dynamic>?;
     return ChatMessage(
+      id: json['id']?.toString() ?? '',
       text: json['text'] as String? ?? '',
       isSystem: json['type'] != 'text',
       giftEmoji: gift?['emoji'] as String?,

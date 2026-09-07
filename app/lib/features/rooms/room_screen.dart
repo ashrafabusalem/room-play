@@ -54,6 +54,8 @@ class _RoomScreenState extends State<RoomScreen> {
   RoomRewardStatus? _reward;
   Timer? _rewardTimer;
   Timer? _gameRequestTimer;
+  Timer? _messageRefreshTimer;
+  bool _messageSending = false;
   bool _gameRequestDialogOpen = false;
 
   @override
@@ -78,6 +80,10 @@ class _RoomScreenState extends State<RoomScreen> {
       await _loadReward();
       final messages = await _rooms!.messages(_room.id);
       if (mounted) setState(() => _messages = messages);
+      _messageRefreshTimer ??= Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => unawaited(_refreshMessages()),
+      );
       await _realtime!.listen(
         _room.id,
         (room) {
@@ -92,7 +98,11 @@ class _RoomScreenState extends State<RoomScreen> {
           }
         },
         onMessage: (message) {
-          if (mounted) setState(() => _messages = [..._messages, message]);
+          if (mounted &&
+              (message.id.isEmpty ||
+                  !_messages.any((item) => item.id == message.id))) {
+            setState(() => _messages = [..._messages, message]);
+          }
           _scrollToNewest();
         },
         onGift: _showGift,
@@ -110,6 +120,14 @@ class _RoomScreenState extends State<RoomScreen> {
       if (!_joined.isCompleted) _joined.complete(false);
       return false;
     }
+  }
+
+  Future<void> _refreshMessages() async {
+    if (_rooms == null || _messageSending || !mounted) return;
+    try {
+      final messages = await _rooms!.messages(_room.id);
+      if (mounted) setState(() => _messages = messages);
+    } catch (_) {}
   }
 
   Future<void> _takeSeat(Seat seat) async {
@@ -507,6 +525,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _giftTimer?.cancel();
     _rewardTimer?.cancel();
     _gameRequestTimer?.cancel();
+    _messageRefreshTimer?.cancel();
     super.dispose();
   }
 
@@ -534,6 +553,7 @@ class _RoomScreenState extends State<RoomScreen> {
       );
       setState(() => _messages = [..._messages, pending]);
       _scrollToNewest();
+      _messageSending = true;
       try {
         final message = await _rooms!.sendMessage(_room.id, text);
         if (mounted) {
@@ -555,6 +575,8 @@ class _RoomScreenState extends State<RoomScreen> {
           _chatController.text = text;
         }
         return;
+      } finally {
+        _messageSending = false;
       }
     }
     _scrollToNewest();

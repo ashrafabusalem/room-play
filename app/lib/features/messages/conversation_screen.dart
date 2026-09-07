@@ -21,6 +21,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
   final _text = TextEditingController();
   List<ChatMessage> _messages = [];
   DirectMessageRepository? _repo;
+  Timer? _refreshTimer;
+  bool _sending = false;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -28,9 +30,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
     final a = AuthScope.of(context);
     _repo = DirectMessageRepository(a.api, currentUserId: a.publicId);
     unawaited(_load());
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_load()),
+    );
   }
 
   Future<void> _load() async {
+    if (_sending) return;
     try {
       final m = await _repo!.messages(widget.conversation.id);
       if (mounted) setState(() => _messages = m);
@@ -52,6 +59,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
       text: t,
     );
     setState(() => _messages = [..._messages, pending]);
+    _sending = true;
     try {
       final m = await _repo!.send(widget.conversation.id, t);
       if (mounted) {
@@ -72,12 +80,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
         );
         _text.text = t;
       }
+    } finally {
+      _sending = false;
     }
   }
 
   @override
   void dispose() {
     _text.dispose();
+    _refreshTimer?.cancel();
     super.dispose();
   }
 
