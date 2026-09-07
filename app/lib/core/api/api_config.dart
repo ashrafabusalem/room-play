@@ -17,6 +17,10 @@ class ApiConfig {
   static String get baseUrl {
     if (_override.isNotEmpty) return _override;
 
+    // Installed release builds always use the live API. Local development can
+    // still override this value explicitly with --dart-define.
+    if (kReleaseMode) return 'https://api.roomsplay.com';
+
     // The Android emulator runs behind its own NAT: 127.0.0.1 is the emulator
     // itself, and 10.0.2.2 is the machine hosting it.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
