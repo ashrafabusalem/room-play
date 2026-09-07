@@ -9,7 +9,8 @@ import '../profile/public_profile_screen.dart';
 import '../rooms/room_screen.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.roomsOnly = false});
+  final bool roomsOnly;
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
@@ -49,9 +50,13 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final empty =
-        results != null && results!.users.isEmpty && results!.rooms.isEmpty;
+        results != null &&
+        results!.rooms.isEmpty &&
+        (widget.roomsOnly || results!.users.isEmpty);
     return Scaffold(
-      appBar: AppBar(title: Text(l.searchTitle)),
+      appBar: AppBar(
+        title: Text(widget.roomsOnly ? l.searchRooms : l.searchTitle),
+      ),
       body: Column(
         children: [
           Padding(
@@ -78,7 +83,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     children: [
-                      if (results?.users.isNotEmpty == true) ...[
+                      if (!widget.roomsOnly &&
+                          results?.users.isNotEmpty == true) ...[
                         Text(
                           l.searchPeople,
                           style: Theme.of(context).textTheme.titleMedium,
@@ -116,8 +122,13 @@ class _SearchScreenState extends State<SearchScreen> {
                                   builder: (_) => RoomScreen(room: room),
                                 ),
                               ),
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.graphic_eq_rounded),
+                              leading: CircleAvatar(
+                                backgroundImage: room.imageUrl == null
+                                    ? null
+                                    : NetworkImage(room.imageUrl!),
+                                child: room.imageUrl == null
+                                    ? const Icon(Icons.graphic_eq_rounded)
+                                    : null,
                               ),
                               title: Text(room.name),
                               subtitle: Text(

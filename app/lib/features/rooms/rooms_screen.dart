@@ -11,6 +11,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
 import 'room_screen.dart';
+import '../search/search_screen.dart';
 
 /// Rooms tab.
 ///
@@ -88,11 +89,16 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   style: Theme.of(context).textTheme.displaySmall,
                 ),
                 const Spacer(),
-                const CircleIconButton(
+                CircleIconButton(
                   icon: Icons.search_rounded,
                   background: Colors.transparent,
                   size: 36,
                   iconSize: 24,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SearchScreen(roomsOnly: true),
+                    ),
+                  ),
                 ),
               ],
             ),
