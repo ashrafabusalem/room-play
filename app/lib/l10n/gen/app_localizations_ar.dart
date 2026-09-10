@@ -10,6 +10,55 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get favoriteRooms => 'الغرف المفضلة';
+
+  @override
+  String get saveRoom => 'حفظ الغرفة';
+
+  @override
+  String get unsaveRoom => 'إزالة من المفضلة';
+
+  @override
+  String get noFavoriteRooms => 'احفظ الغرف بالنجمة لتجدها هنا.';
+
+  @override
+  String get friendsOnline => 'الأصدقاء المتصلون';
+
+  @override
+  String get friendOnline => 'متصل';
+
+  @override
+  String get friendOffline => 'غير متصل';
+
+  @override
+  String get joinFriend => 'انضم لصديقك';
+
+  @override
+  String get poolPractice => 'بلياردو 8 كرات · تدريب';
+
+  @override
+  String get poolInstructions =>
+      'المس الطاولة للتصويب، حدد القوة ثم اضرب. أدخل جميع الكرات الملونة قبل الكرة 8. إذا دخلت الكرة البيضاء، المس مكاناً فارغاً لوضعها.';
+
+  @override
+  String get poolPower => 'قوة الضربة';
+
+  @override
+  String get poolShoot => 'اضرب';
+
+  @override
+  String get poolReset => 'جولة جديدة';
+
+  @override
+  String get poolWon => 'أكملت الطاولة!';
+
+  @override
+  String get poolLost => 'دخلت الكرة 8 مبكراً. جرّب جولة جديدة.';
+
+  @override
+  String get poolScratch => 'دخلت البيضاء — المس الطاولة لوضعها مجدداً.';
+
+  @override
   String get languageName => 'العربية';
 
   @override

@@ -10,6 +10,55 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get favoriteRooms => 'Favourite rooms';
+
+  @override
+  String get saveRoom => 'Save room';
+
+  @override
+  String get unsaveRoom => 'Remove from favourites';
+
+  @override
+  String get noFavoriteRooms => 'Save rooms with the star to find them here.';
+
+  @override
+  String get friendsOnline => 'Friends online';
+
+  @override
+  String get friendOnline => 'Online';
+
+  @override
+  String get friendOffline => 'Offline';
+
+  @override
+  String get joinFriend => 'Join friend';
+
+  @override
+  String get poolPractice => '8-ball · Practice';
+
+  @override
+  String get poolInstructions =>
+      'Touch the table to aim, set the power, then shoot. Pocket all coloured balls before the 8. After a scratch, touch a clear spot to place the cue ball.';
+
+  @override
+  String get poolPower => 'Shot power';
+
+  @override
+  String get poolShoot => 'Shoot';
+
+  @override
+  String get poolReset => 'New rack';
+
+  @override
+  String get poolWon => 'Table cleared!';
+
+  @override
+  String get poolLost => '8-ball pocketed too early. Try a new rack.';
+
+  @override
+  String get poolScratch => 'Scratch — touch the table to place the cue ball.';
+
+  @override
   String get languageName => 'English';
 
   @override

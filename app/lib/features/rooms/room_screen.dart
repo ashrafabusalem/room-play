@@ -45,6 +45,7 @@ class _RoomScreenState extends State<RoomScreen> {
       : _repo.roomChat();
   bool _micOn = false;
   bool _following = false;
+  bool _savingFavorite = false;
   late Room _room = widget.room;
   RoomRepository? _rooms;
   RoomRealtime? _realtime;
@@ -72,6 +73,7 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     _connected = true;
     _rooms = RoomRepository(auth!.api, currentUserId: auth.publicId);
+    unawaited(_loadFavorite());
     _realtime = RoomRealtime(token: auth.token!, currentUserId: auth.publicId);
     unawaited(_join());
   }
@@ -128,6 +130,34 @@ class _RoomScreenState extends State<RoomScreen> {
       // Keep the last known room visible if joining or realtime is unavailable.
       if (!_joined.isCompleted) _joined.complete(false);
       return false;
+    }
+  }
+
+  Future<void> _loadFavorite() async {
+    try {
+      final rooms = await _rooms!.rooms(favorites: true);
+      if (mounted && !_savingFavorite) {
+        setState(() => _following = rooms.any((room) => room.id == _room.id));
+      }
+    } catch (_) {
+      /* Retry when reopening the room. */
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (_savingFavorite || _rooms == null) return;
+    _savingFavorite = true;
+    try {
+      await _rooms!.favorite(_room.id, !_following);
+      if (mounted) setState(() => _following = !_following);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    } finally {
+      _savingFavorite = false;
     }
   }
 
@@ -1233,8 +1263,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               _RoomHeader(
                                 room: room,
                                 following: _following,
-                                onFollow: () =>
-                                    setState(() => _following = !_following),
+                                onFollow: () => unawaited(_toggleFavorite()),
                                 onInvite: _inviteFriends,
                                 onGame: _openGames,
                               ),

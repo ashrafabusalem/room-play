@@ -16,6 +16,7 @@ import 'package:room_play/l10n/gen/app_localizations.dart';
 import 'package:room_play/data/mock_data.dart';
 import 'package:room_play/features/create/create_screen.dart';
 import 'package:room_play/features/games/games_screen.dart';
+import 'package:room_play/features/games/pool_screen.dart';
 import 'package:room_play/features/messages/messages_screen.dart';
 import 'package:room_play/features/profile/profile_screen.dart';
 import 'package:room_play/features/rooms/room_screen.dart';
@@ -141,6 +142,12 @@ void main() {
 
   testWidgets('shot games', (t) async {
     await _shoot(t, '03_games', const GamesScreen());
+  });
+  testWidgets('shot pool', (t) async {
+    await _shoot(t, '08_pool', const PoolScreen());
+  });
+  testWidgets('shot pool ar', (t) async {
+    await _shoot(t, '18_pool_ar', const PoolScreen(), locale: const Locale('ar'));
   });
 
   testWidgets('shot create', (t) async {

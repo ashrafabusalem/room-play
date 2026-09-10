@@ -20,7 +20,14 @@ class FriendController extends Controller
             ->with(['requester', 'addressee'])->latest('responded_at')->get();
         return response()->json(['friends' => $rows->map(function ($row) use ($id) {
             $user = $row->requester_id === $id ? $row->addressee : $row->requester;
-            return $this->user($user);
+            $online = !$user->blocked_at && \Illuminate\Support\Facades\Cache::has('online:'.$user->id);
+            $room = $online ? \App\Models\Room::whereNull('closed_at')->where('is_locked', false)
+                ->whereHas('members', fn ($q) => $q->where('user_id', $user->id))
+                ->whereNotIn('id', \App\Models\RoomBan::where('user_id', $id)->select('room_id'))
+                ->orderByDesc(\App\Models\RoomMember::select('last_seen_at')->whereColumn('room_id', 'rooms.id')
+                    ->where('user_id', $user->id)->limit(1))->first() : null;
+            return [...$this->user($user), 'is_online' => $online,
+                'room_id' => $room?->public_id, 'room_name' => $room?->name];
         })->values()]);
     }
 

@@ -12,6 +12,7 @@ import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
 import 'room_screen.dart';
 import '../search/search_screen.dart';
+import '../profile/social_hub_screen.dart';
 
 /// Rooms tab.
 ///
@@ -29,6 +30,9 @@ class _RoomsScreenState extends State<RoomsScreen> {
   List<Room> _rooms = const [];
   bool _loaded = false;
   bool _loading = false;
+  bool _favoritesOnly = false;
+  List<Room> _favorites = const [];
+  final Set<String> _saving = {};
   Timer? _refreshTimer;
 
   @override
@@ -54,11 +58,11 @@ class _RoomsScreenState extends State<RoomsScreen> {
     setState(() => _loading = true);
     final auth = AuthScope.of(context);
     try {
-      final rooms = await RoomRepository(
-        auth.api,
-        currentUserId: auth.publicId,
-      ).rooms();
+      final repository = RoomRepository(auth.api, currentUserId: auth.publicId);
+      final rooms = await repository.rooms();
       if (mounted) setState(() => _rooms = rooms);
+      final favorites = await repository.rooms(favorites: true);
+      if (mounted && _saving.isEmpty) setState(() => _favorites = favorites);
     } catch (_) {
       // Pull to refresh gives the user a direct retry when offline.
     } finally {
@@ -68,7 +72,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final rooms = _rooms;
+    final rooms = _favoritesOnly ? _favorites : _rooms;
 
     return SafeArea(
       bottom: false,
@@ -104,6 +108,36 @@ class _RoomsScreenState extends State<RoomsScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSizes.gutter),
+            child: Row(
+              children: [
+                ChoiceChip(
+                  label: Text(AppLocalizations.of(context).filterAll),
+                  selected: !_favoritesOnly,
+                  onSelected: (_) => setState(() => _favoritesOnly = false),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text(AppLocalizations.of(context).favoriteRooms),
+                  selected: _favoritesOnly,
+                  onSelected: (_) => setState(() => _favoritesOnly = true),
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  label: Text(AppLocalizations.of(context).friendsOnline),
+                  avatar: const Icon(Icons.people_outline),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SocialHubScreen(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
@@ -119,7 +153,11 @@ class _RoomsScreenState extends State<RoomsScreen> {
                                 : Padding(
                                     padding: const EdgeInsets.all(24),
                                     child: Text(
-                                      AppLocalizations.of(context).gameNoRooms,
+                                      _favoritesOnly
+                                          ? AppLocalizations.of(context)
+                                                .noFavoriteRooms
+                                          : AppLocalizations.of(context)
+                                                .gameNoRooms,
                                       textAlign: TextAlign.center,
                                     ),
                                   ),
@@ -143,7 +181,13 @@ class _RoomsScreenState extends State<RoomsScreen> {
                             crossAxisSpacing: 12,
                             childAspectRatio: 0.92,
                           ),
-                      itemBuilder: (context, i) => _RoomCard(room: rooms[i]),
+                      itemBuilder: (context, i) => _RoomCard(
+                        room: rooms[i],
+                        saved: _favorites.any((r) => r.id == rooms[i].id),
+                        onSave: _saving.contains(rooms[i].id)
+                            ? null
+                            : () => _save(rooms[i]),
+                      ),
                     ),
             ),
           ),
@@ -151,12 +195,41 @@ class _RoomsScreenState extends State<RoomsScreen> {
       ),
     );
   }
+
+  Future<void> _save(Room room) async {
+    final saved = _favorites.any((r) => r.id == room.id);
+    setState(() => _saving.add(room.id));
+    try {
+      final auth = AuthScope.of(context);
+      await RoomRepository(
+        auth.api,
+        currentUserId: auth.publicId,
+      ).favorite(room.id, !saved);
+      if (mounted) {
+        setState(
+          () => _favorites = saved
+              ? _favorites.where((r) => r.id != room.id).toList()
+              : [..._favorites, room],
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving.remove(room.id));
+    }
+  }
 }
 
 class _RoomCard extends StatelessWidget {
-  const _RoomCard({required this.room});
+  const _RoomCard({required this.room, required this.saved, this.onSave});
 
   final Room room;
+  final bool saved;
+  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -197,6 +270,22 @@ class _RoomCard extends StatelessWidget {
                               ),
                             )
                           : Image.network(room.imageUrl!, fit: BoxFit.cover),
+                    ),
+                    PositionedDirectional(
+                      end: 4,
+                      top: 4,
+                      child: IconButton.filledTonal(
+                        tooltip: saved
+                            ? AppLocalizations.of(context).unsaveRoom
+                            : AppLocalizations.of(context).saveRoom,
+                        onPressed: onSave,
+                        icon: Icon(
+                          saved
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          color: AppColors.gold,
+                        ),
+                      ),
                     ),
                     Positioned(
                       left: 8,

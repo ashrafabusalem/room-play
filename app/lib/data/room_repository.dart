@@ -7,8 +7,16 @@ class RoomRepository {
   final ApiClient _api;
   final String? currentUserId;
 
-  Future<List<Room>> rooms() async {
-    final response = await _api.get('/rooms');
+  Future<void> favorite(String id, bool saved) async {
+    if (saved) {
+      await _api.put('/rooms/$id/favorite');
+    } else {
+      await _api.delete('/rooms/$id/favorite');
+    }
+  }
+
+  Future<List<Room>> rooms({bool favorites = false}) async {
+    final response = await _api.get(favorites ? '/favorite-rooms' : '/rooms');
     final raw = response['data'];
     if (raw is! List) throw const FormatException('Missing room list');
     return raw

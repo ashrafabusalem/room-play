@@ -98,6 +98,102 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @favoriteRooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Favourite rooms'**
+  String get favoriteRooms;
+
+  /// No description provided for @saveRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Save room'**
+  String get saveRoom;
+
+  /// No description provided for @unsaveRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favourites'**
+  String get unsaveRoom;
+
+  /// No description provided for @noFavoriteRooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Save rooms with the star to find them here.'**
+  String get noFavoriteRooms;
+
+  /// No description provided for @friendsOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends online'**
+  String get friendsOnline;
+
+  /// No description provided for @friendOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get friendOnline;
+
+  /// No description provided for @friendOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get friendOffline;
+
+  /// No description provided for @joinFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Join friend'**
+  String get joinFriend;
+
+  /// No description provided for @poolPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'8-ball · Practice'**
+  String get poolPractice;
+
+  /// No description provided for @poolInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch the table to aim, set the power, then shoot. Pocket all coloured balls before the 8. After a scratch, touch a clear spot to place the cue ball.'**
+  String get poolInstructions;
+
+  /// No description provided for @poolPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Shot power'**
+  String get poolPower;
+
+  /// No description provided for @poolShoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Shoot'**
+  String get poolShoot;
+
+  /// No description provided for @poolReset.
+  ///
+  /// In en, this message translates to:
+  /// **'New rack'**
+  String get poolReset;
+
+  /// No description provided for @poolWon.
+  ///
+  /// In en, this message translates to:
+  /// **'Table cleared!'**
+  String get poolWon;
+
+  /// No description provided for @poolLost.
+  ///
+  /// In en, this message translates to:
+  /// **'8-ball pocketed too early. Try a new rack.'**
+  String get poolLost;
+
+  /// No description provided for @poolScratch.
+  ///
+  /// In en, this message translates to:
+  /// **'Scratch — touch the table to place the cue ball.'**
+  String get poolScratch;
+
   /// This language's own name, shown in the language picker. Never translate this into another language — it must always read in its own script.
   ///
   /// In en, this message translates to:

@@ -53,6 +53,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::patch('/notifications/{notification}', [NotificationController::class, 'read']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/rooms', [RoomController::class, 'index']);
+    Route::get('/favorite-rooms', [\App\Http\Controllers\Api\RoomFavoriteController::class, 'index']);
+    Route::put('/rooms/{room}/favorite', [\App\Http\Controllers\Api\RoomFavoriteController::class, 'store']);
+    Route::delete('/rooms/{room}/favorite', [\App\Http\Controllers\Api\RoomFavoriteController::class, 'destroy']);
     Route::post('/rooms', [RoomController::class, 'store'])->middleware('throttle:10,1');
     Route::get('/rooms/{room}', [RoomController::class, 'show']);
     Route::post('/rooms/{room}/join', [RoomController::class, 'join']);

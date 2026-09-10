@@ -20,6 +20,9 @@ class AppUser {
     this.isModerator = false,
     this.isMe = false,
     this.avatarUrl,
+    this.isOnline = false,
+    this.roomId,
+    this.roomName,
   });
 
   final String id;
@@ -32,6 +35,9 @@ class AppUser {
   final bool isModerator;
   final bool isMe;
   final String? avatarUrl;
+  final bool isOnline;
+  final String? roomId;
+  final String? roomName;
 
   AppUser copyWith({int? coins}) => AppUser(
     id: id,
@@ -44,6 +50,9 @@ class AppUser {
     isModerator: isModerator,
     isMe: isMe,
     avatarUrl: avatarUrl,
+    isOnline: isOnline,
+    roomId: roomId,
+    roomName: roomName,
   );
 
   factory AppUser.fromJson(
@@ -59,6 +68,9 @@ class AppUser {
     isModerator: json['is_moderator'] as bool? ?? false,
     isMe: json['id'] == currentUserId,
     avatarUrl: json['avatar_url'] as String?,
+    isOnline: json['is_online'] as bool? ?? false,
+    roomId: json['room_id'] as String?,
+    roomName: json['room_name'] as String?,
   );
 
   String get initials {

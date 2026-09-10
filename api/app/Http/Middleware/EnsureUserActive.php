@@ -17,6 +17,9 @@ class EnsureUserActive
             return new JsonResponse(['message' => 'This account is unavailable.'], 403);
         }
 
+        if ($request->user()) {
+            \Illuminate\Support\Facades\Cache::put('online:'.$request->user()->id, true, now()->addSeconds(45));
+        }
         return $next($request);
     }
 }

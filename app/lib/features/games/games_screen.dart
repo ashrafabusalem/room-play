@@ -10,6 +10,7 @@ import '../../widgets/common.dart';
 import '../auth/auth_controller.dart';
 import 'spy_game_screen.dart';
 import 'truth_or_dare_screen.dart';
+import 'pool_screen.dart';
 
 /// The catalogue filters.
 ///
@@ -43,10 +44,20 @@ class _GamesScreenState extends State<GamesScreen> {
   GameFilter _filter = GameFilter.all;
 
   List<Game> get _visible {
-    final all = _repo
-        .games()
-        .where((game) => game.id == 'spy' || game.id == 'truthordare')
-        .toList();
+    final all = [
+      ..._repo.games().where(
+        (game) => game.id == 'spy' || game.id == 'truthordare',
+      ),
+      const Game(
+        id: 'pool',
+        name: '8-ball Pool',
+        category: GameCategory.board,
+        playersOnline: 0,
+        glyph: '🎱',
+        gradient: [AppColors.micActive, AppColors.success],
+        isNew: true,
+      ),
+    ];
     return switch (_filter) {
       GameFilter.popular =>
         (all.toList()
@@ -63,6 +74,11 @@ class _GamesScreenState extends State<GamesScreen> {
   }
 
   Future<void> _play(Game game) async {
+    if (game.id == 'pool') {
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const PoolScreen()));
+      return;
+    }
     final l = AppLocalizations.of(context);
     final auth = AuthScope.of(context);
     final repository = RoomRepository(auth.api, currentUserId: auth.publicId);
@@ -273,30 +289,36 @@ class _GameRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.person_rounded,
-                    size: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    game.playersLabel,
-                    style: const TextStyle(
-                      fontFamily: kFontFamily,
-                      fontFamilyFallback: kFontFallback,
-                      fontSize: 11,
+              if (game.id == 'pool')
+                Text(
+                  AppLocalizations.of(context).poolPractice,
+                  style: Theme.of(context).textTheme.bodySmall,
+                )
+              else
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.person_rounded,
+                      size: 12,
                       color: AppColors.textSecondary,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  CountPill(
-                    label: game.category.label(AppLocalizations.of(context)),
-                    dense: true,
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 2),
+                    Text(
+                      game.playersLabel,
+                      style: const TextStyle(
+                        fontFamily: kFontFamily,
+                        fontFamilyFallback: kFontFallback,
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    CountPill(
+                      label: game.category.label(AppLocalizations.of(context)),
+                      dense: true,
+                    ),
+                  ],
+                ),
             ],
           ),
         ),

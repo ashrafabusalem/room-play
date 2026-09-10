@@ -1,5 +1,21 @@
 {
   "@@locale": "en",
+  "favoriteRooms": "Favourite rooms",
+  "saveRoom": "Save room",
+  "unsaveRoom": "Remove from favourites",
+  "noFavoriteRooms": "Save rooms with the star to find them here.",
+  "friendsOnline": "Friends online",
+  "friendOnline": "Online",
+  "friendOffline": "Offline",
+  "joinFriend": "Join friend",
+  "poolPractice": "8-ball · Practice",
+  "poolInstructions": "Touch the table to aim, set the power, then shoot. Pocket all coloured balls before the 8. After a scratch, touch a clear spot to place the cue ball.",
+  "poolPower": "Shot power",
+  "poolShoot": "Shoot",
+  "poolReset": "New rack",
+  "poolWon": "Table cleared!",
+  "poolLost": "8-ball pocketed too early. Try a new rack.",
+  "poolScratch": "Scratch — touch the table to place the cue ball.",
 
   "languageName": "English",
   "@languageName": {

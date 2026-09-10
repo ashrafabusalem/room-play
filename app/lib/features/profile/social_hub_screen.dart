@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/models.dart';
 import '../../data/social_repository.dart';
+import '../../data/room_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import '../auth/auth_controller.dart';
@@ -24,16 +27,27 @@ class _SocialHubScreenState extends State<SocialHubScreen>
   List<FriendRequestItem> _requests = [];
   List<RoomInvitationItem> _invites = [];
   bool _loading = true;
+  bool _started = false;
+  bool _refreshing = false;
+  Timer? _timer;
 
   SocialRepository get _repo => SocialRepository(AuthScope.of(context).api);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_loading) _load();
+    if (_started) return;
+    _started = true;
+    unawaited(_load());
+    _timer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(_load()),
+    );
   }
 
   Future<void> _load() async {
+    if (_refreshing) return;
+    _refreshing = true;
     try {
       final values = await Future.wait([
         _repo.friends(),
@@ -45,13 +59,23 @@ class _SocialHubScreenState extends State<SocialHubScreen>
       if (mounted) {
         setState(() {
           _friends = values[0] as List<AppUser>;
+          _friends.sort(
+            (a, b) => (b.isOnline ? 1 : 0).compareTo(a.isOnline ? 1 : 0),
+          );
           _requests = values[1] as List<FriendRequestItem>;
           _invites = values[2] as List<RoomInvitationItem>;
           _followers = values[3] as List<AppUser>;
           _following = values[4] as List<AppUser>;
         });
       }
+    } catch (_) {
+      if (mounted && _loading) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
     } finally {
+      _refreshing = false;
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -78,6 +102,7 @@ class _SocialHubScreenState extends State<SocialHubScreen>
 
   @override
   void dispose() {
+    _timer?.cancel();
     _tabs.dispose();
     super.dispose();
   }
@@ -221,7 +246,44 @@ class _SocialTile extends StatelessWidget {
     ),
     leading: AvatarCircle(user: user, size: 46),
     title: Text(user.name),
-    subtitle: Text('ID ${user.id} · Lv.${user.level}'),
+    subtitle: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${user.isOnline ? AppLocalizations.of(context).friendOnline : AppLocalizations.of(context).friendOffline}${user.roomName == null ? "" : " · ${user.roomName}"}',
+        ),
+        if (user.roomId != null && user.isOnline)
+          TextButton(
+            onPressed: () async {
+              try {
+                final auth = AuthScope.of(context);
+                final room = await RoomRepository(
+                  auth.api,
+                  currentUserId: auth.publicId,
+                ).show(user.roomId!);
+                if (context.mounted) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RoomScreen(room: room),
+                    ),
+                  );
+                }
+              } catch (_) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppLocalizations.of(context).errorUnexpected,
+                      ),
+                    ),
+                  );
+                }
+              }
+            },
+            child: Text(AppLocalizations.of(context).joinFriend),
+          ),
+      ],
+    ),
     trailing: actions.isEmpty
         ? const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary)
         : Wrap(spacing: 6, children: actions),
