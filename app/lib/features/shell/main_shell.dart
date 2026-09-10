@@ -260,7 +260,10 @@ class _MainShellState extends State<MainShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          HomeScreen(onSeeAllGames: _openGames),
+          HomeScreen(
+            onSeeAllGames: _openGames,
+            onVoiceRooms: () => _selectTab(1),
+          ),
           RoomsScreen(key: ValueKey(_roomsVersion)),
           MessagesScreen(
             key: ValueKey(_messagesVersion),

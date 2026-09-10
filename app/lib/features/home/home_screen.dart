@@ -19,9 +19,14 @@ import '../rankings/rankings_screen.dart';
 import '../search/search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.onSeeAllGames});
+  const HomeScreen({
+    super.key,
+    required this.onSeeAllGames,
+    required this.onVoiceRooms,
+  });
 
   final VoidCallback onSeeAllGames;
+  final VoidCallback onVoiceRooms;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -126,7 +131,10 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: AppSizes.gapL),
           _HeroCarousel(banners: _banners ?? _fallback.banners(l10n)),
           const SizedBox(height: AppSizes.gapXl),
-          _CategoryRow(categories: _fallback.categories(l10n)),
+          _CategoryRow(
+            categories: _fallback.categories(l10n),
+            onVoiceRooms: widget.onVoiceRooms,
+          ),
           const SizedBox(height: AppSizes.gapXl),
           SectionHeader(
             title: l10n.sectionPopularGames,
@@ -454,9 +462,10 @@ class _Bloom extends StatelessWidget {
 // ------------------------------------------------------------- categories
 
 class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.categories});
+  const _CategoryRow({required this.categories, required this.onVoiceRooms});
 
   final List<HomeCategory> categories;
+  final VoidCallback onVoiceRooms;
 
   @override
   Widget build(BuildContext context) {
@@ -466,7 +475,12 @@ class _CategoryRow extends StatelessWidget {
         children: [
           for (var i = 0; i < categories.length; i++) ...[
             if (i > 0) const SizedBox(width: 10),
-            Expanded(child: _CategoryTile(category: categories[i])),
+            Expanded(
+              child: _CategoryTile(
+                category: categories[i],
+                onTap: i == 1 ? onVoiceRooms : null,
+              ),
+            ),
           ],
         ],
       ),
@@ -475,9 +489,10 @@ class _CategoryRow extends StatelessWidget {
 }
 
 class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({required this.category});
+  const _CategoryTile({required this.category, this.onTap});
 
   final HomeCategory category;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -486,7 +501,7 @@ class _CategoryTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppSizes.tileRadius),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {},
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Column(

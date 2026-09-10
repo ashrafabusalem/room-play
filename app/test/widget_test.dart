@@ -175,6 +175,15 @@ void main() {
     expect(find.text('Gold balance'), findsOneWidget);
   });
 
+  testWidgets('home Voice Rooms shortcut opens the Rooms tab', (tester) async {
+    await _pumpApp(tester);
+
+    await tester.tap(find.text('Voice Rooms'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rooms'), findsNWidgets(2));
+  });
+
   testWidgets('create room button opens the room form and close only closes', (
     tester,
   ) async {
