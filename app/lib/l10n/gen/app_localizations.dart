@@ -98,6 +98,150 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @poolTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'8 BALL'**
+  String get poolTitle;
+
+  /// No description provided for @poolLocalMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Two players · One phone'**
+  String get poolLocalMatch;
+
+  /// No description provided for @poolPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Player {number}'**
+  String poolPlayer(int number);
+
+  /// No description provided for @poolWinner.
+  ///
+  /// In en, this message translates to:
+  /// **'Player {number} wins!'**
+  String poolWinner(int number);
+
+  /// No description provided for @poolOpenTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Open table'**
+  String get poolOpenTable;
+
+  /// No description provided for @poolRolling.
+  ///
+  /// In en, this message translates to:
+  /// **'Balls in motion…'**
+  String get poolRolling;
+
+  /// No description provided for @poolBallInHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch a clear spot to place the cue ball'**
+  String get poolBallInHand;
+
+  /// No description provided for @poolNoContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Foul: no ball contacted'**
+  String get poolNoContact;
+
+  /// No description provided for @poolWrongBall.
+  ///
+  /// In en, this message translates to:
+  /// **'Foul: wrong ball first'**
+  String get poolWrongBall;
+
+  /// No description provided for @poolNoRail.
+  ///
+  /// In en, this message translates to:
+  /// **'Foul: no rail after contact'**
+  String get poolNoRail;
+
+  /// No description provided for @poolIllegalBreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Foul: insufficient break'**
+  String get poolIllegalBreak;
+
+  /// No description provided for @poolCallPocket.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a pocket to call the 8, then aim'**
+  String get poolCallPocket;
+
+  /// No description provided for @poolBreakHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Aim at the rack. Pull the power bar down and release to break.'**
+  String get poolBreakHint;
+
+  /// No description provided for @poolAimHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch to aim · Pull power down and release to shoot'**
+  String get poolAimHint;
+
+  /// No description provided for @poolPullRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down for power, release to shoot'**
+  String get poolPullRelease;
+
+  /// No description provided for @poolFineAim.
+  ///
+  /// In en, this message translates to:
+  /// **'Fine aim'**
+  String get poolFineAim;
+
+  /// No description provided for @poolSpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Cue spin'**
+  String get poolSpin;
+
+  /// No description provided for @poolCenterSpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre'**
+  String get poolCenterSpin;
+
+  /// No description provided for @poolMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute sounds'**
+  String get poolMute;
+
+  /// No description provided for @poolUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable sounds'**
+  String get poolUnmute;
+
+  /// No description provided for @poolHowTo.
+  ///
+  /// In en, this message translates to:
+  /// **'How to play'**
+  String get poolHowTo;
+
+  /// No description provided for @poolBackToGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to game'**
+  String get poolBackToGame;
+
+  /// No description provided for @poolModeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a fresh rack? Play against a friend on this phone, or practise alone.'**
+  String get poolModeHelp;
+
+  /// No description provided for @poolRulesHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch the table to aim. Use fine aim for small adjustments. Pull the left power bar down and release to shoot. On the spin ball, top means follow, bottom means draw, and the sides add side spin.\n\nTwo-player casual rules: the table stays open after the break. The first legal coloured pot assigns solids or stripes. Keep your turn when you legally pot your group. A scratch, wrong first contact, or no rail after contact gives the other player ball in hand. A break needs a pot or four object balls to rails.\n\nClear your group before attempting the 8. Tap its intended pocket before shooting. Pocketing the 8 early, in another pocket, or with a foul loses. An 8 on the break is re-spotted. Only the 8 requires a called pocket in this casual mode.\n\nPractice: pocket all coloured balls before the 8. No turns or groups.'**
+  String get poolRulesHelp;
+
   /// No description provided for @favoriteRooms.
   ///
   /// In en, this message translates to:

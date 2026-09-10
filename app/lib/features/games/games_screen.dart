@@ -291,7 +291,7 @@ class _GameRow extends StatelessWidget {
               const SizedBox(height: 6),
               if (game.id == 'pool')
                 Text(
-                  AppLocalizations.of(context).poolPractice,
+                  AppLocalizations.of(context).poolLocalMatch,
                   style: Theme.of(context).textTheme.bodySmall,
                 )
               else

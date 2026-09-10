@@ -10,6 +10,85 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get poolTitle => 'بلياردو 8';
+
+  @override
+  String get poolLocalMatch => 'لاعبان · هاتف واحد';
+
+  @override
+  String poolPlayer(int number) {
+    return 'اللاعب $number';
+  }
+
+  @override
+  String poolWinner(int number) {
+    return 'فاز اللاعب $number!';
+  }
+
+  @override
+  String get poolOpenTable => 'طاولة مفتوحة';
+
+  @override
+  String get poolRolling => 'الكرات تتحرك…';
+
+  @override
+  String get poolBallInHand => 'المس مكاناً فارغاً لوضع الكرة البيضاء';
+
+  @override
+  String get poolNoContact => 'خطأ: لم تصطدم بأي كرة';
+
+  @override
+  String get poolWrongBall => 'خطأ: اصطدمت بالمجموعة الخطأ أولاً';
+
+  @override
+  String get poolNoRail => 'خطأ: لم تلمس كرة الحافة بعد الاصطدام';
+
+  @override
+  String get poolIllegalBreak => 'خطأ: ضربة افتتاح غير كافية';
+
+  @override
+  String get poolCallPocket => 'المس الجيب المقصود للكرة 8، ثم صوّب';
+
+  @override
+  String get poolBreakHint =>
+      'صوّب نحو الكرات. اسحب شريط القوة لأسفل ثم أفلت لبدء الجولة.';
+
+  @override
+  String get poolAimHint => 'المس للتصويب · اسحب القوة لأسفل وأفلت للضرب';
+
+  @override
+  String get poolPullRelease => 'اسحب لأسفل لزيادة القوة وأفلت للضرب';
+
+  @override
+  String get poolFineAim => 'تصويب دقيق';
+
+  @override
+  String get poolSpin => 'دوران البيضاء';
+
+  @override
+  String get poolCenterSpin => 'المنتصف';
+
+  @override
+  String get poolMute => 'كتم الأصوات';
+
+  @override
+  String get poolUnmute => 'تشغيل الأصوات';
+
+  @override
+  String get poolHowTo => 'طريقة اللعب';
+
+  @override
+  String get poolBackToGame => 'العودة للعبة';
+
+  @override
+  String get poolModeHelp =>
+      'تبدأ جولة جديدة؟ العب مع صديق على هذا الهاتف أو تدرّب بمفردك.';
+
+  @override
+  String get poolRulesHelp =>
+      'المس الطاولة للتصويب، واستخدم التصويب الدقيق للتعديلات الصغيرة. اسحب شريط القوة لأسفل وأفلت للضرب. في كرة الدوران، الأعلى يدفع البيضاء للأمام والأسفل يسحبها للخلف والجانبان يضيفان دوراناً جانبياً.\n\nقواعد اللعب الثنائي المبسطة: تبقى الطاولة مفتوحة بعد الافتتاح. أول كرة ملونة تدخل بشكل قانوني تحدد مجموعة كل لاعب. يستمر دورك إذا أدخلت كرة من مجموعتك دون خطأ. دخول البيضاء أو اصطدامها بالمجموعة الخطأ أولاً أو عدم لمس الحافة بعد الاصطدام يعطي الخصم حرية وضع البيضاء. الافتتاح يحتاج إدخال كرة أو وصول أربع كرات ملونة للحواف.\n\nأدخل مجموعتك كاملة قبل محاولة الكرة 8 وحدد جيبها باللمس قبل الضرب. إدخالها مبكراً أو في جيب آخر أو مع خطأ يخسرك الجولة. تعاد الكرة 8 إلى الطاولة إذا دخلت في الافتتاح. تحديد الجيب مطلوب للكرة 8 فقط في هذا الوضع المبسط.\n\nالتدريب: أدخل جميع الكرات الملونة قبل الكرة 8 دون أدوار أو مجموعات.';
+
+  @override
   String get favoriteRooms => 'الغرف المفضلة';
 
   @override

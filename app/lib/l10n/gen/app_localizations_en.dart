@@ -10,6 +10,86 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get poolTitle => '8 BALL';
+
+  @override
+  String get poolLocalMatch => 'Two players · One phone';
+
+  @override
+  String poolPlayer(int number) {
+    return 'Player $number';
+  }
+
+  @override
+  String poolWinner(int number) {
+    return 'Player $number wins!';
+  }
+
+  @override
+  String get poolOpenTable => 'Open table';
+
+  @override
+  String get poolRolling => 'Balls in motion…';
+
+  @override
+  String get poolBallInHand => 'Touch a clear spot to place the cue ball';
+
+  @override
+  String get poolNoContact => 'Foul: no ball contacted';
+
+  @override
+  String get poolWrongBall => 'Foul: wrong ball first';
+
+  @override
+  String get poolNoRail => 'Foul: no rail after contact';
+
+  @override
+  String get poolIllegalBreak => 'Foul: insufficient break';
+
+  @override
+  String get poolCallPocket => 'Tap a pocket to call the 8, then aim';
+
+  @override
+  String get poolBreakHint =>
+      'Aim at the rack. Pull the power bar down and release to break.';
+
+  @override
+  String get poolAimHint =>
+      'Touch to aim · Pull power down and release to shoot';
+
+  @override
+  String get poolPullRelease => 'Pull down for power, release to shoot';
+
+  @override
+  String get poolFineAim => 'Fine aim';
+
+  @override
+  String get poolSpin => 'Cue spin';
+
+  @override
+  String get poolCenterSpin => 'Centre';
+
+  @override
+  String get poolMute => 'Mute sounds';
+
+  @override
+  String get poolUnmute => 'Enable sounds';
+
+  @override
+  String get poolHowTo => 'How to play';
+
+  @override
+  String get poolBackToGame => 'Back to game';
+
+  @override
+  String get poolModeHelp =>
+      'Start a fresh rack? Play against a friend on this phone, or practise alone.';
+
+  @override
+  String get poolRulesHelp =>
+      'Touch the table to aim. Use fine aim for small adjustments. Pull the left power bar down and release to shoot. On the spin ball, top means follow, bottom means draw, and the sides add side spin.\n\nTwo-player casual rules: the table stays open after the break. The first legal coloured pot assigns solids or stripes. Keep your turn when you legally pot your group. A scratch, wrong first contact, or no rail after contact gives the other player ball in hand. A break needs a pot or four object balls to rails.\n\nClear your group before attempting the 8. Tap its intended pocket before shooting. Pocketing the 8 early, in another pocket, or with a foul loses. An 8 on the break is re-spotted. Only the 8 requires a called pocket in this casual mode.\n\nPractice: pocket all coloured balls before the 8. No turns or groups.';
+
+  @override
   String get favoriteRooms => 'Favourite rooms';
 
   @override

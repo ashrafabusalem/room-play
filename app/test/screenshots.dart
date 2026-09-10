@@ -144,10 +144,21 @@ void main() {
     await _shoot(t, '03_games', const GamesScreen());
   });
   testWidgets('shot pool', (t) async {
-    await _shoot(t, '08_pool', const PoolScreen());
+    await _shoot(
+      t,
+      '08_pool',
+      const PoolScreen(platformEffects: false),
+      size: const Size(844, 390),
+    );
   });
   testWidgets('shot pool ar', (t) async {
-    await _shoot(t, '18_pool_ar', const PoolScreen(), locale: const Locale('ar'));
+    await _shoot(
+      t,
+      '18_pool_ar',
+      const PoolScreen(platformEffects: false),
+      size: const Size(844, 390),
+      locale: const Locale('ar'),
+    );
   });
 
   testWidgets('shot create', (t) async {
