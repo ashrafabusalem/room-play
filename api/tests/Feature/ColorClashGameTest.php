@@ -7,6 +7,27 @@ use Tests\TestCase;
 
 class ColorClashGameTest extends TestCase
 {
+    public function test_simulated_matches_conserve_every_card_and_keep_turns_valid(): void
+    {
+        $g = new ColorClashGame;
+        foreach ([2, 3, 4] as $players) {
+            $s = $g->initialState($players);
+            for ($move = 0; $move < 250 && $s['winner'] === null; $move++) {
+                $legal = array_values(array_filter($s['hands'][$s['turn']], fn ($card) => $g->canPlay($s, $card)));
+                if ($legal !== []) {
+                    $s = $g->play($s, $legal[0]['id'], 'red', true);
+                } else {
+                    $s = $s['drawn'] === null ? $g->draw($s) : $g->pass($s);
+                }
+                $cards = array_merge($s['deck'], $s['discard'], ...$s['hands']);
+                $this->assertCount(108, $cards);
+                $this->assertCount(108, array_unique(array_column($cards, 'id')));
+                $this->assertGreaterThanOrEqual(0, $s['turn']);
+                $this->assertLessThan($players, $s['turn']);
+            }
+        }
+    }
+
     private function card(int $id, string $color = 'red', string $value = '3'): array
     {
         return compact('id', 'color', 'value');
@@ -85,7 +106,7 @@ class ColorClashGameTest extends TestCase
         $s['deck'] = [];
         $s['discard'] = [$this->card(70, 'blue', '2'), $this->card(50)];
         $next = $g->draw($s);
-        $this->assertSame(50,$next['discard'][0]['id']);
-        $this->assertSame(70,$next['hands'][0][1]['id']);
+        $this->assertSame(50, $next['discard'][0]['id']);
+        $this->assertSame(70, $next['hands'][0][1]['id']);
     }
 }
