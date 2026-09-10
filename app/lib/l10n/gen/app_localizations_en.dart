@@ -10,6 +10,68 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get cardsTitle => 'Color Clash';
+
+  @override
+  String get cardsLobby =>
+      '2–4 players · Private hands · First to empty their hand wins';
+
+  @override
+  String get cardsHand => 'Your hand';
+
+  @override
+  String get cardsDraw => 'Draw a card';
+
+  @override
+  String get cardsPass => 'Keep card & pass';
+
+  @override
+  String get cardsDeclare => 'Call ONE! before playing your second-last card';
+
+  @override
+  String get cardsChooseColor => 'Choose the next colour';
+
+  @override
+  String get cardsRed => 'Red';
+
+  @override
+  String get cardsGreen => 'Green';
+
+  @override
+  String get cardsYellow => 'Yellow';
+
+  @override
+  String get cardsBlue => 'Blue';
+
+  @override
+  String get cardsWild => 'Wild';
+
+  @override
+  String get cardsSkip => 'Skip';
+
+  @override
+  String get cardsReverse => 'Reverse';
+
+  @override
+  String get cardsDrawTwo => 'Draw two';
+
+  @override
+  String get cardsDrawFour => 'Wild draw four';
+
+  @override
+  String cardsCount(int count) {
+    return '$count cards';
+  }
+
+  @override
+  String get cardsHint =>
+      'Tap a highlighted card to play. Match colour or symbol.';
+
+  @override
+  String get cardsRules =>
+      'Match the current colour or symbol. Wild cards choose a colour. Draw two and draw four make the next player draw and skip; penalties cannot stack. A wild draw four is legal only if you hold no card of the current colour. Reverse acts as skip with two players. Draw once, then play only that new card or pass. Enable ONE! before leaving yourself one card, or receive two penalty cards. First empty hand wins. These are Color Clash house rules, without challenges or match scoring.';
+
+  @override
   String get ludoGameEnded => 'The host ended this game.';
 
   @override

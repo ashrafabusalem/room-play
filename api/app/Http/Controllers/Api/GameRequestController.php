@@ -17,7 +17,7 @@ class GameRequestController extends Controller
     {
         $this->member($request, $room);
         abort_if($room->host_user_id === $request->user()->id, 422, 'The host can start a game directly.');
-        $data = $request->validate(['game' => ['required', Rule::in(['spy', 'truth_or_dare', 'pool', 'ludo'])]]);
+        $data = $request->validate(['game' => ['required', Rule::in(['spy', 'truth_or_dare', 'pool', 'ludo', 'cards'])]]);
         $gameRequest = GameRequest::firstOrCreate([
             'room_id' => $room->id,
             'requester_id' => $request->user()->id,
@@ -44,7 +44,7 @@ class GameRequestController extends Controller
         $data = $request->validate(['action' => ['required', Rule::in(['accept', 'decline'])]]);
         $accepted = $data['action'] === 'accept';
         $gameRequest->update(['status' => $accepted ? 'accepted' : 'declined', 'responded_at' => now()]);
-        if ($accepted && !in_array($gameRequest->game, ['pool', 'ludo'], true)) {
+        if ($accepted && ! in_array($gameRequest->game, ['pool', 'ludo', 'cards'], true)) {
             GameSession::firstOrCreate(
                 ['room_id' => $gameRequest->room_id, 'game' => $gameRequest->game, 'status' => 'lobby'],
                 ['host_user_id' => $gameRequest->room->host_user_id],

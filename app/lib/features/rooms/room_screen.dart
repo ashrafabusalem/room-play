@@ -22,6 +22,7 @@ import '../games/truth_or_dare_screen.dart';
 import '../games/spy_game_screen.dart';
 import '../games/room_pool_screen.dart';
 import '../games/ludo_screen.dart';
+import '../games/color_clash_screen.dart';
 
 /// The voice room: nine seats, live chat, and the control bar.
 ///
@@ -1169,6 +1170,11 @@ class _RoomScreenState extends State<RoomScreen> {
               title: Text(l.ludoTitle),
               onTap: () => Navigator.pop(context, 'ludo'),
             ),
+            ListTile(
+              leading: const Icon(Icons.style, color: AppColors.danger),
+              title: Text(l.cardsTitle),
+              onTap: () => Navigator.pop(context, 'cards'),
+            ),
           ],
         ),
       ),
@@ -1178,7 +1184,7 @@ class _RoomScreenState extends State<RoomScreen> {
       try {
         final api = AuthScope.of(context).api;
         final needsRequest =
-            (game != 'pool' && game != 'ludo') ||
+            (game != 'pool' && game != 'ludo' && game != 'cards') ||
             (await api.get(
                   '/rooms/${_room.id}/board-games/$game',
                 ))['session'] ==
@@ -1199,6 +1205,7 @@ class _RoomScreenState extends State<RoomScreen> {
   Widget _gameScreen(String game) => switch (game) {
     'pool' => RoomPoolScreen(room: _room),
     'ludo' => LudoScreen(room: _room),
+    'cards' => ColorClashScreen(room: _room),
     'spy' => SpyGameScreen(room: _room),
     _ => TruthOrDareScreen(room: _room),
   };
@@ -1219,6 +1226,7 @@ class _RoomScreenState extends State<RoomScreen> {
         'spy' => l.spyTitle,
         'pool' => l.poolTitle,
         'ludo' => l.ludoTitle,
+        'cards' => l.cardsTitle,
         _ => l.truthDareTitle,
       };
       final accepted = await showDialog<bool>(

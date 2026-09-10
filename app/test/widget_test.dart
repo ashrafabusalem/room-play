@@ -184,6 +184,13 @@ void main() {
     expect(find.text('Rooms'), findsNWidgets(2));
   });
 
+  testWidgets('home Games shortcut opens the games catalogue', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('Games').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Color Clash'), findsOneWidget);
+  });
+
   testWidgets('create room button opens the room form and close only closes', (
     tester,
   ) async {

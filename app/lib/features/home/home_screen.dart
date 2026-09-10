@@ -134,6 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _CategoryRow(
             categories: _fallback.categories(l10n),
             onVoiceRooms: widget.onVoiceRooms,
+            onGames: widget.onSeeAllGames,
           ),
           const SizedBox(height: AppSizes.gapXl),
           SectionHeader(
@@ -462,10 +463,15 @@ class _Bloom extends StatelessWidget {
 // ------------------------------------------------------------- categories
 
 class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.categories, required this.onVoiceRooms});
+  const _CategoryRow({
+    required this.categories,
+    required this.onVoiceRooms,
+    required this.onGames,
+  });
 
   final List<HomeCategory> categories;
   final VoidCallback onVoiceRooms;
+  final VoidCallback onGames;
 
   @override
   Widget build(BuildContext context) {
@@ -478,7 +484,11 @@ class _CategoryRow extends StatelessWidget {
             Expanded(
               child: _CategoryTile(
                 category: categories[i],
-                onTap: i == 1 ? onVoiceRooms : null,
+                onTap: i == 0
+                    ? onGames
+                    : i == 1
+                    ? onVoiceRooms
+                    : null,
               ),
             ),
           ],

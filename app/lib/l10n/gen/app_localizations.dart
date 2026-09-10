@@ -98,6 +98,120 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @cardsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Clash'**
+  String get cardsTitle;
+
+  /// No description provided for @cardsLobby.
+  ///
+  /// In en, this message translates to:
+  /// **'2–4 players · Private hands · First to empty their hand wins'**
+  String get cardsLobby;
+
+  /// No description provided for @cardsHand.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hand'**
+  String get cardsHand;
+
+  /// No description provided for @cardsDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw a card'**
+  String get cardsDraw;
+
+  /// No description provided for @cardsPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep card & pass'**
+  String get cardsPass;
+
+  /// No description provided for @cardsDeclare.
+  ///
+  /// In en, this message translates to:
+  /// **'Call ONE! before playing your second-last card'**
+  String get cardsDeclare;
+
+  /// No description provided for @cardsChooseColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the next colour'**
+  String get cardsChooseColor;
+
+  /// No description provided for @cardsRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get cardsRed;
+
+  /// No description provided for @cardsGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get cardsGreen;
+
+  /// No description provided for @cardsYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get cardsYellow;
+
+  /// No description provided for @cardsBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get cardsBlue;
+
+  /// No description provided for @cardsWild.
+  ///
+  /// In en, this message translates to:
+  /// **'Wild'**
+  String get cardsWild;
+
+  /// No description provided for @cardsSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get cardsSkip;
+
+  /// No description provided for @cardsReverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse'**
+  String get cardsReverse;
+
+  /// No description provided for @cardsDrawTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw two'**
+  String get cardsDrawTwo;
+
+  /// No description provided for @cardsDrawFour.
+  ///
+  /// In en, this message translates to:
+  /// **'Wild draw four'**
+  String get cardsDrawFour;
+
+  /// No description provided for @cardsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} cards'**
+  String cardsCount(int count);
+
+  /// No description provided for @cardsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a highlighted card to play. Match colour or symbol.'**
+  String get cardsHint;
+
+  /// No description provided for @cardsRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Match the current colour or symbol. Wild cards choose a colour. Draw two and draw four make the next player draw and skip; penalties cannot stack. A wild draw four is legal only if you hold no card of the current colour. Reverse acts as skip with two players. Draw once, then play only that new card or pass. Enable ONE! before leaving yourself one card, or receive two penalty cards. First empty hand wins. These are Color Clash house rules, without challenges or match scoring.'**
+  String get cardsRules;
+
   /// No description provided for @ludoGameEnded.
   ///
   /// In en, this message translates to:

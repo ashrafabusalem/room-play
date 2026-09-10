@@ -18,6 +18,10 @@ import 'package:room_play/features/create/create_screen.dart';
 import 'package:room_play/features/games/games_screen.dart';
 import 'package:room_play/features/games/pool_screen.dart';
 import 'package:room_play/features/games/ludo_screen.dart';
+import 'package:room_play/features/games/color_clash_screen.dart';
+
+import 'card_fixtures.dart';
+
 import 'package:room_play/features/messages/messages_screen.dart';
 import 'package:room_play/features/profile/profile_screen.dart';
 import 'package:room_play/features/rooms/room_screen.dart';
@@ -155,8 +159,25 @@ void main() {
   testWidgets('shot ludo', (t) async {
     await _shoot(t, '09_ludo', const LudoScreen());
   });
+  for (final language in ['en', 'ar']) {
+    testWidgets('shot cards $language', (t) async {
+      final c = cardFixture();
+      addTearDown(c.dispose);
+      await _shoot(
+        t,
+        '20_cards_$language',
+        ColorClashScreen(room: repo.rooms().first, connection: c),
+        locale: Locale(language),
+      );
+    });
+  }
   testWidgets('shot ludo ar', (t) async {
-    await _shoot(t, '19_ludo_ar', const LudoScreen(), locale: const Locale('ar'));
+    await _shoot(
+      t,
+      '19_ludo_ar',
+      const LudoScreen(),
+      locale: const Locale('ar'),
+    );
   });
   testWidgets('shot pool ar', (t) async {
     await _shoot(

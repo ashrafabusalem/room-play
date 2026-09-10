@@ -53,8 +53,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::patch('/notifications/{notification}', [NotificationController::class, 'read']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/rooms', [RoomController::class, 'index']);
-    Route::get('/rooms/{room}/board-games/{game}', [\App\Http\Controllers\Api\BoardGameController::class, 'show'])->whereIn('game', ['pool', 'ludo']);
-    Route::post('/rooms/{room}/board-games/{game}', [\App\Http\Controllers\Api\BoardGameController::class, 'store'])->whereIn('game', ['pool', 'ludo']);
+    Route::get('/rooms/{room}/board-games/{game}', [\App\Http\Controllers\Api\BoardGameController::class, 'show'])->whereIn('game', ['pool', 'ludo', 'cards']);
+    Route::post('/rooms/{room}/board-games/{game}', [\App\Http\Controllers\Api\BoardGameController::class, 'store'])->whereIn('game', ['pool', 'ludo', 'cards']);
     Route::post('/board-game-sessions/{session}/join', [\App\Http\Controllers\Api\BoardGameController::class, 'join']);
     Route::post('/board-game-sessions/{session}/start', [\App\Http\Controllers\Api\BoardGameController::class, 'start']);
     Route::post('/board-game-sessions/{session}/action', [\App\Http\Controllers\Api\BoardGameController::class, 'action'])->middleware('throttle:60,1');

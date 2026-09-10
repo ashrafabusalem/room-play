@@ -7,6 +7,7 @@ use App\Models\BoardGameSession;
 use App\Models\Room;
 use App\Models\RoomMember;
 use App\Models\User;
+use App\Services\ColorClashGame;
 use App\Services\LudoGame;
 use App\Services\PoolSimulation;
 use Illuminate\Http\JsonResponse;
@@ -43,7 +44,7 @@ class BoardGameController extends Controller
                 return response()->json(['session' => $this->payload($request, $room, $previous)]);
             }
             $session = BoardGameSession::create(['room_id' => $room->id, 'host_user_id' => $room->host_user_id,
-                'game' => $game, 'players' => [], 'state' => $game === 'pool' ? (new PoolSimulation)->initialState() : (new LudoGame)->initialState(0)]);
+                'game' => $game, 'players' => [], 'state' => $this->initial($game, 0)]);
 
             return response()->json(['session' => $this->payload($request, $room, $session)], 201);
         });
@@ -70,7 +71,7 @@ class BoardGameController extends Controller
             abort_unless($count >= 2 && $count <= ($session->game === 'pool' ? 2 : 4), 422);
             $members = RoomMember::where('room_id', $room->id)->whereIn('user_id', $session->players)->lockForUpdate()->get();
             abort_unless($members->count() === $count && User::whereIn('id', $session->players)->count() === $count, 409);
-            $session->state = $session->game === 'pool' ? (new PoolSimulation)->initialState() : (new LudoGame)->initialState($count);
+            $session->state = $this->initial($session->game, $count);
             $session->status = 'active';
         });
     }
@@ -82,7 +83,9 @@ class BoardGameController extends Controller
             $state = $session->state;
             $index = array_search($request->user()->id, $session->players, true);
             abort_unless($index !== false && $index === $state[$session->game === 'pool' ? 'player' : 'turn'], 403);
-            $data = $request->validate(['action' => ['required', Rule::in($session->game === 'pool' ? ['shoot', 'place'] : ['roll', 'move'])]]);
+            $data = $request->validate(['action' => ['required', Rule::in(match ($session->game) {
+                'pool' => ['shoot', 'place'], 'cards' => ['play', 'draw', 'pass'], default => ['roll', 'move'],
+            })]]);
             if ($session->game === 'pool') {
                 $pool = new PoolSimulation;
                 if ($data['action'] === 'shoot') {
@@ -93,6 +96,14 @@ class BoardGameController extends Controller
                 } else {
                     $place = $request->validate(['x' => 'required|numeric|between:13,987', 'y' => 'required|numeric|between:13,487']);
                     $state = $pool->place($state, (float) $place['x'], (float) $place['y']);
+                }
+            } elseif ($session->game === 'cards') {
+                $cards = new ColorClashGame;
+                if ($data['action'] === 'play') {
+                    $move = $request->validate(['card' => 'required|integer|min:0|max:107', 'color' => ['nullable', Rule::in(ColorClashGame::COLORS)], 'declare' => 'sometimes|boolean']);
+                    $state = $cards->play($state, (int) $move['card'], $move['color'] ?? null, (bool) ($move['declare'] ?? false));
+                } else {
+                    $state = $data['action'] === 'draw' ? $cards->draw($state) : $cards->pass($state);
                 }
             } else {
                 $ludo = new LudoGame;
@@ -142,7 +153,7 @@ class BoardGameController extends Controller
 
         return ['id' => $session->public_id, 'status' => $session->status, 'version' => $session->version,
             'players' => array_map(fn ($id) => ['id' => (string) $users[$id]->public_id, 'name' => $users[$id]->name, 'avatar_url' => $users[$id]->avatarUrl()], $session->players),
-            'state' => $session->state, 'is_host' => $room->host_user_id === $request->user()->id,
+            'state' => $session->game === 'cards' ? (new ColorClashGame)->visible($session->state, $index === false ? null : $index) : $session->state, 'is_host' => $room->host_user_id === $request->user()->id,
             'is_player' => $index !== false, 'my_index' => $index === false ? null : $index];
     }
 
@@ -159,6 +170,15 @@ class BoardGameController extends Controller
 
     private function game(string $game): void
     {
-        abort_unless(in_array($game, ['pool', 'ludo'], true), 404);
+        abort_unless(in_array($game, ['pool', 'ludo', 'cards'], true), 404);
+    }
+
+    private function initial(string $game, int $players): array
+    {
+        return match ($game) {
+            'pool' => (new PoolSimulation)->initialState(),
+            'cards' => (new ColorClashGame)->initialState($players),
+            default => (new LudoGame)->initialState($players),
+        };
     }
 }

@@ -1,5 +1,22 @@
 # Room Pool and Ludo — v31
 
+## Color Clash — v32
+
+The Home Games category now opens the Games catalogue. Color Clash is an
+original UNO-style, colour-matching room game for 2–4 players with private
+hands, spectators, wild colour selection, skip/reverse/draw cards and a ONE!
+declaration toggle. It uses explicit house rules shown in both languages:
+no penalty stacking or challenges, reverse skips with two players, draw-four
+requires no matching-colour card, and a missed declaration adds two cards.
+Drawing allows playing only the new card or passing. First empty hand wins.
+There is no offline/AI mode or multi-round scoring for this game yet.
+
+The server shuffles and validates cards. Responses contain only the viewer's
+hand, opponents' counts and public table state, never the deck or other hands.
+Existing board-game storage supports it without another migration.
+The new card-game API has not yet been deployed; it needs its service,
+controller/game-request changes and route allowlist installed.
+
 ## Play
 
 - In a joined room, open Games and select Pool or Ludo.
@@ -26,12 +43,16 @@ There are no wagers, purchases, timers, AI opponents, or matchmaking added here.
 
 ## Deployment status
 
-The APK alone does not enable online room matches. Deploy the new board-game
-controller, model, services, migration, updated API routes and game-request
-controller, then run migrations and refresh Laravel caches using the server's
-lsphp84 binary. Production deployment has not been performed for this change;
-explicit authorization is required before uploading source or changing the live
-database. Review other undeployed changes before deploying the full working tree.
+Deployed to api.roomsplay.com on 2026-09-10 with owner authorization. Only the
+board-game controller, model, services, migration, game-request controller and
+six new routes were installed. Unrelated pending favourites changes were not
+deployed. The additive migration ran using lsphp84, the route cache was cleared,
+and a queue restart signal was sent.
+
+Database and previous-file backups are retained privately on the server at
+`/root/roomplay-v31-kSCRnvpk/`. Server smoke tests passed create/join/start/action/
+guest-refresh/finish for both games; all test records were rolled back. HTTPS
+checks returned 401 for protected game routes and 200 for admin login/content.
 
 ## Verification
 

@@ -15,6 +15,26 @@ class BoardGameTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_cards_never_expose_other_hands_or_draw_pile(): void
+    {
+        [$room, $users, $session] = $this->active('cards');
+        $this->assertSame([], $session['state']['hand']);
+        $this->assertArrayNotHasKey('hands', $session['state']);
+        $this->assertArrayNotHasKey('deck', $session['state']);
+        $this->assertArrayNotHasKey('discard', $session['state']);
+        $url = "/api/rooms/{$room->public_id}/board-games/cards";
+        $first = $this->actingAs($users[1], 'sanctum')->getJson($url)->assertOk()->json('session');
+        $second = $this->actingAs($users[2], 'sanctum')->getJson($url)->assertOk()->json('session');
+        $this->assertCount(7, $first['state']['hand']);
+        $this->assertCount(7, $second['state']['hand']);
+        $this->assertSame([], array_intersect(array_column($first['state']['hand'], 'id'), array_column($second['state']['hand'], 'id')));
+        $this->command($users[2], $second, 'action', ['action' => 'draw'])->assertForbidden();
+        $this->command($users[1], $first, 'action', ['action' => 'play', 'card' => $second['state']['hand'][0]['id']])->assertConflict();
+        $next = $this->command($users[1], $first, 'action', ['action' => 'draw'])->assertOk()->json('session');
+        $this->assertArrayNotHasKey('deck', $next['state']);
+        $this->command($users[1], $first, 'action', ['action' => 'draw'])->assertConflict();
+    }
+
     private function room(): array
     {
         $users = User::factory()->count(6)->create();

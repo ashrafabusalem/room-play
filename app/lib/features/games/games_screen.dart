@@ -12,6 +12,7 @@ import 'spy_game_screen.dart';
 import 'truth_or_dare_screen.dart';
 import 'pool_screen.dart';
 import 'ludo_screen.dart';
+import 'color_clash_screen.dart';
 
 /// The catalogue filters.
 ///
@@ -46,6 +47,15 @@ class _GamesScreenState extends State<GamesScreen> {
 
   List<Game> get _visible {
     final all = [
+      const Game(
+        id: 'cards',
+        name: 'Color Clash',
+        category: GameCategory.party,
+        playersOnline: 0,
+        glyph: '🃏',
+        gradient: [AppColors.danger, AppColors.primary],
+        isNew: true,
+      ),
       ..._repo.games().where(
         (game) => game.id == 'spy' || game.id == 'truthordare',
       ),
@@ -154,7 +164,9 @@ class _GamesScreenState extends State<GamesScreen> {
       Navigator.of(context).pop();
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => game.id == 'spy'
+          builder: (_) => game.id == 'cards'
+              ? ColorClashScreen(room: room)
+              : game.id == 'spy'
               ? SpyGameScreen(room: room)
               : TruthOrDareScreen(room: room),
         ),

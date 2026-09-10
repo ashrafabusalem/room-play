@@ -10,6 +10,66 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get cardsTitle => 'Color Clash';
+
+  @override
+  String get cardsLobby => '٢–٤ لاعبين · أوراق خاصة · أول من ينهي أوراقه يفوز';
+
+  @override
+  String get cardsHand => 'أوراقك';
+
+  @override
+  String get cardsDraw => 'اسحب ورقة';
+
+  @override
+  String get cardsPass => 'احتفظ بالورقة ومرّر الدور';
+
+  @override
+  String get cardsDeclare => 'أعلن «واحدة!» قبل لعب ورقتك قبل الأخيرة';
+
+  @override
+  String get cardsChooseColor => 'اختر اللون التالي';
+
+  @override
+  String get cardsRed => 'أحمر';
+
+  @override
+  String get cardsGreen => 'أخضر';
+
+  @override
+  String get cardsYellow => 'أصفر';
+
+  @override
+  String get cardsBlue => 'أزرق';
+
+  @override
+  String get cardsWild => 'تغيير اللون';
+
+  @override
+  String get cardsSkip => 'تخطي';
+
+  @override
+  String get cardsReverse => 'عكس الاتجاه';
+
+  @override
+  String get cardsDrawTwo => 'سحب ورقتين';
+
+  @override
+  String get cardsDrawFour => 'تغيير اللون وسحب أربع';
+
+  @override
+  String cardsCount(int count) {
+    return '$count أوراق';
+  }
+
+  @override
+  String get cardsHint => 'اضغط ورقة مضيئة للعب. طابق اللون أو الرمز.';
+
+  @override
+  String get cardsRules =>
+      'طابق اللون الحالي أو الرمز. أوراق تغيير اللون تتيح اختيار لون. سحب ورقتين أو أربع يجبر اللاعب التالي على السحب وتخطي دوره، ولا تتراكم العقوبات. سحب أربع مسموح فقط إن لم تكن لديك ورقة باللون الحالي. عكس الاتجاه يتخطى الخصم مع لاعبين. اسحب مرة ثم العب الورقة الجديدة فقط أو مرّر الدور. فعّل «واحدة!» قبل أن تبقى لك ورقة واحدة وإلا تسحب ورقتين كعقوبة. أول من ينهي أوراقه يفوز. هذه قواعد Color Clash الخاصة، دون تحديات أو احتساب نقاط المباريات.';
+
+  @override
   String get ludoGameEnded => 'أنهى المضيف هذه اللعبة.';
 
   @override
