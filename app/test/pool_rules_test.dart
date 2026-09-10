@@ -24,6 +24,17 @@ void resolve(
 }
 
 void main() {
+  test('room replay matches PHP authoritative simulation reference', () {
+    // PoolSimulation::shoot(initialState(), .01, .8, .2, -.3).
+    final table=PoolTable(match:true);
+    table.shoot(.01,.8,spin:const Offset(.2,-.3));
+    for(var i=0;i<7200;i++) { table.step(1/240); }
+    expect(table.cue.position.dx,closeTo(582.2995092427714,.001));
+    expect(table.cue.position.dy,closeTo(326.2616242963344,.001));
+    expect(table.rules.player,1);
+    expect(table.rules.foul,PoolFoul.illegalBreak);
+    expect(table.rules.ballInHand,true);
+  });
   test('break stays open and legal pot retains turn', () {
     final r = PoolRules();
     resolve(r, pots: [1]);

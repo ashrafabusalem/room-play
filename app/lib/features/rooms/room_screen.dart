@@ -20,6 +20,8 @@ import '../auth/auth_controller.dart';
 import '../profile/public_profile_screen.dart';
 import '../games/truth_or_dare_screen.dart';
 import '../games/spy_game_screen.dart';
+import '../games/room_pool_screen.dart';
+import '../games/ludo_screen.dart';
 
 /// The voice room: nine seats, live chat, and the control bar.
 ///
@@ -1153,24 +1155,53 @@ class _RoomScreenState extends State<RoomScreen> {
               title: Text(l.truthDareTitle),
               onTap: () => Navigator.pop(context, 'truth'),
             ),
+            ListTile(
+              leading: const Text('🎱', style: TextStyle(fontSize: 30)),
+              title: Text(l.poolTitle),
+              onTap: () => Navigator.pop(context, 'pool'),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.casino_rounded,
+                size: 30,
+                color: AppColors.gold,
+              ),
+              title: Text(l.ludoTitle),
+              onTap: () => Navigator.pop(context, 'ludo'),
+            ),
           ],
         ),
       ),
     );
     if (!mounted || game == null) return;
     if (!_isHost && _rooms != null) {
-      await GameRequestRepository(AuthScope.of(context).api)
-          .request(_room.id, game == 'spy' ? 'spy' : 'truth_or_dare');
+      try {
+        final api = AuthScope.of(context).api;
+        final needsRequest =
+            (game != 'pool' && game != 'ludo') ||
+            (await api.get(
+                  '/rooms/${_room.id}/board-games/$game',
+                ))['session'] ==
+                null;
+        if (needsRequest) {
+          await GameRequestRepository(api)
+              .request(_room.id, game == 'truth' ? 'truth_or_dare' : game);
+        }
+      } catch (_) {
+        // The game lobby remains accessible if a request was already pending.
+      }
     }
     if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => game == 'spy'
-            ? SpyGameScreen(room: _room)
-            : TruthOrDareScreen(room: _room),
-      ),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => _gameScreen(game)));
   }
+
+  Widget _gameScreen(String game) => switch (game) {
+    'pool' => RoomPoolScreen(room: _room),
+    'ludo' => LudoScreen(room: _room),
+    'spy' => SpyGameScreen(room: _room),
+    _ => TruthOrDareScreen(room: _room),
+  };
 
   bool get _isHost => _room.members.any((user) => user.isMe && user.isHost);
   bool get _isModerator =>
@@ -1184,7 +1215,12 @@ class _RoomScreenState extends State<RoomScreen> {
       if (request == null || !mounted) return;
       _gameRequestDialogOpen = true;
       final l = AppLocalizations.of(context);
-      final gameName = request.game == 'spy' ? l.spyTitle : l.truthDareTitle;
+      final gameName = switch (request.game) {
+        'spy' => l.spyTitle,
+        'pool' => l.poolTitle,
+        'ludo' => l.ludoTitle,
+        _ => l.truthDareTitle,
+      };
       final accepted = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -1206,11 +1242,7 @@ class _RoomScreenState extends State<RoomScreen> {
         await repo.respond(request.id, accepted);
         if (accepted && mounted) {
           await Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => request.game == 'spy'
-                  ? SpyGameScreen(room: _room)
-                  : TruthOrDareScreen(room: _room),
-            ),
+            MaterialPageRoute<void>(builder: (_) => _gameScreen(request.game)),
           );
         }
       }

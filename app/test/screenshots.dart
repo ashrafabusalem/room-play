@@ -17,6 +17,7 @@ import 'package:room_play/data/mock_data.dart';
 import 'package:room_play/features/create/create_screen.dart';
 import 'package:room_play/features/games/games_screen.dart';
 import 'package:room_play/features/games/pool_screen.dart';
+import 'package:room_play/features/games/ludo_screen.dart';
 import 'package:room_play/features/messages/messages_screen.dart';
 import 'package:room_play/features/profile/profile_screen.dart';
 import 'package:room_play/features/rooms/room_screen.dart';
@@ -150,6 +151,12 @@ void main() {
       const PoolScreen(platformEffects: false),
       size: const Size(844, 390),
     );
+  });
+  testWidgets('shot ludo', (t) async {
+    await _shoot(t, '09_ludo', const LudoScreen());
+  });
+  testWidgets('shot ludo ar', (t) async {
+    await _shoot(t, '19_ludo_ar', const LudoScreen(), locale: const Locale('ar'));
   });
   testWidgets('shot pool ar', (t) async {
     await _shoot(

@@ -11,6 +11,7 @@ import '../auth/auth_controller.dart';
 import 'spy_game_screen.dart';
 import 'truth_or_dare_screen.dart';
 import 'pool_screen.dart';
+import 'ludo_screen.dart';
 
 /// The catalogue filters.
 ///
@@ -57,6 +58,15 @@ class _GamesScreenState extends State<GamesScreen> {
         gradient: [AppColors.micActive, AppColors.success],
         isNew: true,
       ),
+      const Game(
+        id: 'ludo',
+        name: 'Ludo',
+        category: GameCategory.board,
+        playersOnline: 0,
+        glyph: '🎲',
+        gradient: [AppColors.primary, AppColors.levelPink],
+        isNew: true,
+      ),
     ];
     return switch (_filter) {
       GameFilter.popular =>
@@ -74,9 +84,13 @@ class _GamesScreenState extends State<GamesScreen> {
   }
 
   Future<void> _play(Game game) async {
-    if (game.id == 'pool') {
-      await Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const PoolScreen()));
+    if (game.id == 'pool' || game.id == 'ludo') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              game.id == 'pool' ? const PoolScreen() : const LudoScreen(),
+        ),
+      );
       return;
     }
     final l = AppLocalizations.of(context);
@@ -289,9 +303,11 @@ class _GameRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              if (game.id == 'pool')
+              if (game.id == 'pool' || game.id == 'ludo')
                 Text(
-                  AppLocalizations.of(context).poolLocalMatch,
+                  game.id == 'pool'
+                      ? AppLocalizations.of(context).poolLocalMatch
+                      : AppLocalizations.of(context).boardGameLocal,
                   style: Theme.of(context).textTheme.bodySmall,
                 )
               else

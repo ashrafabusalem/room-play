@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\BoardGameSession;
+use App\Models\Room;
+use App\Models\RoomMember;
+use App\Models\User;
+use App\Services\LudoGame;
+use App\Services\PoolSimulation;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class BoardGameController extends Controller
+{
+    public function show(Request $request, Room $room, string $game): JsonResponse
+    {
+        $this->game($game);
+
+        return DB::transaction(function () use ($request, $room, $game) {
+            $room = Room::whereKey($room->id)->lockForUpdate()->firstOrFail();
+            $this->member($request, $room);
+            $session = BoardGameSession::where('room_id', $room->id)->where('game', $game)->latest('id')->first();
+
+            return response()->json(['session' => $session ? $this->payload($request, $room, $session) : null]);
+        });
+    }
+
+    public function store(Request $request, Room $room, string $game): JsonResponse
+    {
+        $this->game($game);
+
+        return DB::transaction(function () use ($request, $room, $game) {
+            // All session writers acquire ROOM then SESSION, in this order.
+            $room = Room::whereKey($room->id)->lockForUpdate()->firstOrFail();
+            $this->member($request, $room);
+            $this->host($request, $room);
+            $previous = BoardGameSession::where('room_id', $room->id)->where('game', $game)->latest('id')->lockForUpdate()->first();
+            if ($previous && $previous->status !== 'finished') {
+                return response()->json(['session' => $this->payload($request, $room, $previous)]);
+            }
+            $session = BoardGameSession::create(['room_id' => $room->id, 'host_user_id' => $room->host_user_id,
+                'game' => $game, 'players' => [], 'state' => $game === 'pool' ? (new PoolSimulation)->initialState() : (new LudoGame)->initialState(0)]);
+
+            return response()->json(['session' => $this->payload($request, $room, $session)], 201);
+        });
+    }
+
+    public function join(Request $request, BoardGameSession $session): JsonResponse
+    {
+        return $this->mutate($request, $session, function ($session, $room) use ($request) {
+            abort_unless($session->status === 'lobby', 409);
+            $players = $session->players;
+            abort_if(in_array($request->user()->id, $players, true), 409);
+            abort_if(count($players) >= ($session->game === 'pool' ? 2 : 4), 409);
+            $players[] = $request->user()->id;
+            $session->players = $players;
+        });
+    }
+
+    public function start(Request $request, BoardGameSession $session): JsonResponse
+    {
+        return $this->mutate($request, $session, function ($session, $room) use ($request) {
+            $this->host($request, $room);
+            abort_unless($session->status === 'lobby', 409);
+            $count = count($session->players);
+            abort_unless($count >= 2 && $count <= ($session->game === 'pool' ? 2 : 4), 422);
+            $members = RoomMember::where('room_id', $room->id)->whereIn('user_id', $session->players)->lockForUpdate()->get();
+            abort_unless($members->count() === $count && User::whereIn('id', $session->players)->count() === $count, 409);
+            $session->state = $session->game === 'pool' ? (new PoolSimulation)->initialState() : (new LudoGame)->initialState($count);
+            $session->status = 'active';
+        });
+    }
+
+    public function action(Request $request, BoardGameSession $session): JsonResponse
+    {
+        return $this->mutate($request, $session, function ($session, $room) use ($request) {
+            abort_unless($session->status === 'active', 409);
+            $state = $session->state;
+            $index = array_search($request->user()->id, $session->players, true);
+            abort_unless($index !== false && $index === $state[$session->game === 'pool' ? 'player' : 'turn'], 403);
+            $data = $request->validate(['action' => ['required', Rule::in($session->game === 'pool' ? ['shoot', 'place'] : ['roll', 'move'])]]);
+            if ($session->game === 'pool') {
+                $pool = new PoolSimulation;
+                if ($data['action'] === 'shoot') {
+                    $shot = $request->validate(['angle' => 'required|numeric|between:-1000000,1000000', 'power' => 'required|numeric|between:0,1',
+                        'spin_x' => 'sometimes|numeric|between:-1,1', 'spin_y' => 'sometimes|numeric|between:-1,1', 'called_pocket' => 'nullable|integer|between:0,5']);
+                    $state = $pool->shoot($state, (float) $shot['angle'], (float) $shot['power'], (float) ($shot['spin_x'] ?? 0), (float) ($shot['spin_y'] ?? 0), isset($shot['called_pocket']) ? (int) $shot['called_pocket'] : null);
+                    $state['last_shot_version'] = $session->version + 1;
+                } else {
+                    $place = $request->validate(['x' => 'required|numeric|between:13,987', 'y' => 'required|numeric|between:13,487']);
+                    $state = $pool->place($state, (float) $place['x'], (float) $place['y']);
+                }
+            } else {
+                $ludo = new LudoGame;
+                if ($data['action'] === 'roll') {
+                    $state = $ludo->roll($state);
+                } else {
+                    $move = $request->validate(['token' => 'required|integer|between:0,3']);
+                    $state = $ludo->move($state, (int) $move['token']);
+                }
+            }
+            $session->state = $state;
+            if ($state['winner'] !== null) {
+                $session->status = 'finished';
+            }
+        });
+    }
+
+    public function finish(Request $request, BoardGameSession $session): JsonResponse
+    {
+        return $this->mutate($request, $session, function ($session, $room) use ($request) {
+            $this->host($request, $room);
+            abort_if($session->status === 'finished', 409);
+            $session->status = 'finished';
+        });
+    }
+
+    private function mutate(Request $request, BoardGameSession $session, callable $change): JsonResponse
+    {
+        return DB::transaction(function () use ($request, $session, $change) {
+            $room = Room::whereKey($session->room_id)->lockForUpdate()->firstOrFail();
+            $this->member($request, $room);
+            $session = BoardGameSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
+            $data = $request->validate(['version' => 'required|integer|min:0']);
+            abort_unless((int) $data['version'] === $session->version, 409);
+            $change($session, $room);
+            $session->version++;
+            $session->save();
+
+            return response()->json(['session' => $this->payload($request, $room, $session)]);
+        });
+    }
+
+    private function payload(Request $request, Room $room, BoardGameSession $session): array
+    {
+        $users = User::withTrashed()->whereIn('id', $session->players)->get()->keyBy('id');
+        $index = array_search($request->user()->id, $session->players, true);
+
+        return ['id' => $session->public_id, 'status' => $session->status, 'version' => $session->version,
+            'players' => array_map(fn ($id) => ['id' => (string) $users[$id]->public_id, 'name' => $users[$id]->name, 'avatar_url' => $users[$id]->avatarUrl()], $session->players),
+            'state' => $session->state, 'is_host' => $room->host_user_id === $request->user()->id,
+            'is_player' => $index !== false, 'my_index' => $index === false ? null : $index];
+    }
+
+    private function member(Request $request, Room $room): void
+    {
+        abort_if($room->closed_at !== null, 409);
+        abort_unless(RoomMember::where('room_id', $room->id)->where('user_id', $request->user()->id)->lockForUpdate()->first(), 403);
+    }
+
+    private function host(Request $request, Room $room): void
+    {
+        abort_unless($room->host_user_id === $request->user()->id, 403);
+    }
+
+    private function game(string $game): void
+    {
+        abort_unless(in_array($game, ['pool', 'ludo'], true), 404);
+    }
+}

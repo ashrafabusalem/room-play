@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../data/board_game_connection.dart';
 import '../../games/pool_table.dart';
 import '../../games/pool_rules.dart';
 import '../../games/pool_audio.dart';
@@ -13,8 +14,9 @@ import '../../l10n/gen/app_localizations.dart';
 import 'pool_painter.dart';
 
 class PoolScreen extends StatefulWidget {
-  const PoolScreen({super.key, this.platformEffects = true});
+  const PoolScreen({super.key, this.platformEffects = true, this.connection});
   final bool platformEffects;
+  final BoardGameConnection? connection;
   @override
   State<PoolScreen> createState() => _PoolScreenState();
 }
@@ -28,7 +30,18 @@ class _PoolScreenState extends State<PoolScreen>
   double _angle = 0, _power = 0, _strike = 0, _fine = 0;
   Offset _spin = Offset.zero;
   bool _striking = false, _sound = true;
-  bool get _idle => !_table.moving && !_striking && !_table.finished;
+  int _remoteVersion = -1, _seenShotVersion = -1;
+  String? _remoteId;
+  bool get _remote => widget.connection != null;
+  bool get _idle =>
+      !_table.moving &&
+      !_striking &&
+      !_table.finished &&
+      (!_remote ||
+          (!widget.connection!.busy &&
+              !widget.connection!.failed &&
+              widget.connection!.status == 'active' &&
+              widget.connection!.myIndex == _table.rules.player));
   bool get _needCall =>
       _table.match &&
       !_table.rules.breakShot &&
@@ -78,8 +91,13 @@ class _PoolScreenState extends State<PoolScreen>
           }
         }
       });
-      if (!_striking && !_table.animating) _ticker.stop();
+      if (!_striking && !_table.animating) {
+        _ticker.stop();
+        if (_remote) _syncRemote();
+      }
     });
+    widget.connection?.addListener(_syncRemote);
+    if (_remote) _syncRemote();
   }
 
   @override
@@ -96,6 +114,7 @@ class _PoolScreenState extends State<PoolScreen>
 
   @override
   void dispose() {
+    widget.connection?.removeListener(_syncRemote);
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     if (widget.platformEffects) {
@@ -117,6 +136,10 @@ class _PoolScreenState extends State<PoolScreen>
         setState(() => _table.calledPocket = pocket);
         return;
       }
+    }
+    if (_remote && _table.placing) {
+      unawaited(_remoteAction({'action': 'place', 'x': p.dx, 'y': p.dy}));
+      return;
     }
     setState(() {
       if (_table.placing) {
@@ -142,6 +165,19 @@ class _PoolScreenState extends State<PoolScreen>
       );
       return;
     }
+    if (_remote) {
+      unawaited(
+        _remoteAction({
+          'action': 'shoot',
+          'angle': _angle,
+          'power': _power,
+          'spin_x': _spin.dx,
+          'spin_y': _spin.dy,
+          'called_pocket': _table.calledPocket,
+        }),
+      );
+      return;
+    }
     setState(() {
       _striking = true;
       _strike = 0;
@@ -151,7 +187,16 @@ class _PoolScreenState extends State<PoolScreen>
   }
 
   String _status(AppLocalizations l) {
+    if (_remote && widget.connection!.failed) return l.boardGameConnectionLost;
+    if (_remote && widget.connection!.busy) return l.boardGameSending;
     if (_table.finished) {
+      if (_remote) {
+        final winner = _table.rules.winner;
+        final players = widget.connection!.players;
+        return winner != null && winner < players.length
+            ? l.boardGameWinner(players[winner].name)
+            : l.boardGameFinished;
+      }
       return _table.match
           ? l.poolWinner((_table.rules.winner ?? 0) + 1)
           : _table.won
@@ -159,6 +204,12 @@ class _PoolScreenState extends State<PoolScreen>
           : l.poolLost;
     }
     if (_table.moving || _striking) return l.poolRolling;
+    if (_remote && widget.connection!.myIndex != _table.rules.player) {
+      final players = widget.connection!.players;
+      return _table.rules.player < players.length
+          ? l.boardGameTurn(players[_table.rules.player].name)
+          : l.boardGameWaitHost;
+    }
     if (_table.placing) {
       final reason = switch (_table.rules.foul) {
         PoolFoul.noContact => l.poolNoContact,
@@ -177,6 +228,33 @@ class _PoolScreenState extends State<PoolScreen>
 
   Future<void> _menu() async {
     final l = AppLocalizations.of(context);
+    if (_remote) {
+      final c = widget.connection!;
+      if (!c.isHost) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            c.status == 'finished' ? l.boardGameCreate : l.boardGameEnd,
+          ),
+          content: Text(l.boardGameEndConfirm),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.boardGameCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.boardGameConfirm),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && mounted) {
+        await c.act(c.status == 'finished' ? 'create' : 'finish');
+      }
+      return;
+    }
     final mode = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -203,6 +281,96 @@ class _PoolScreenState extends State<PoolScreen>
         _spin = Offset.zero;
         _striking = false;
       });
+    }
+  }
+
+  Future<void> _remoteAction(Map<String, dynamic> body) async {
+    final c = widget.connection!;
+    final ok = await c.act('action', body: body);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _power = 0);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).boardGameActionFailed),
+        ),
+      );
+      await c.refresh();
+    }
+  }
+
+  void _loadRemoteState(Map<String, dynamic> state) {
+    _table = PoolTable(match: true);
+    final balls = state['balls'] as List? ?? [];
+    for (final raw in balls.whereType<Map<String, dynamic>>()) {
+      final number = (raw['number'] as num).toInt();
+      if (number < 0 || number >= _table.balls.length) continue;
+      final b = _table.balls.firstWhere((b) => b.number == number);
+      b.position = Offset(
+        (raw['x'] as num).toDouble(),
+        (raw['y'] as num).toDouble(),
+      );
+      b.pocketed = raw['pocketed'] == true;
+    }
+    _table.rules.player = (state['player'] as num?)?.toInt() ?? 0;
+    _table.rules.playerOneGroup = switch (state['player_one_group']) {
+      'solids' => PoolGroup.solids,
+      'stripes' => PoolGroup.stripes,
+      _ => null,
+    };
+    _table.rules.breakShot = state['break_shot'] == true;
+    _table.rules.ballInHand = state['ball_in_hand'] == true;
+    _table.rules.foul = PoolFoul.values
+        .where((v) => v.name == state['foul'])
+        .firstOrNull;
+    _table.rules.winner = (state['winner'] as num?)?.toInt();
+    _table.scratch = _table.cue.pocketed;
+    _table.finished =
+        _table.rules.winner != null || widget.connection!.status == 'finished';
+  }
+
+  void _syncRemote() {
+    if (!mounted) return;
+    final c = widget.connection!;
+    if (_remoteId != c.id) {
+      _remoteVersion = -1;
+      _seenShotVersion = -1;
+      _remoteId = c.id;
+    }
+    if (_table.animating || _striking) {
+      setState(() {});
+      return;
+    }
+    final state = c.state;
+    final shotVersion = (state['last_shot_version'] as num?)?.toInt() ?? -1;
+    final shot = state['last_shot'];
+    final replay =
+        _remoteVersion >= 0 &&
+        shotVersion > _seenShotVersion &&
+        shot is Map<String, dynamic>;
+    setState(() {
+      if (replay) {
+        _loadRemoteState(shot['before'] as Map<String, dynamic>);
+        _table.finished = false;
+        _table.calledPocket = (shot['called_pocket'] as num?)?.toInt();
+        _angle = (shot['angle'] as num).toDouble();
+        _power = (shot['power'] as num).toDouble();
+        _spin = Offset(
+          (shot['spin_x'] as num?)?.toDouble() ?? 0,
+          (shot['spin_y'] as num?)?.toDouble() ?? 0,
+        );
+        _striking = true;
+        _strike = 0;
+      } else if (c.version != _remoteVersion) {
+        _loadRemoteState(state);
+      }
+      _seenShotVersion = shotVersion;
+      // Reapply authoritative final positions once the visual replay has settled.
+      _remoteVersion = replay ? -2 : c.version;
+    });
+    if (replay) {
+      _previous = Duration.zero;
+      _ticker.start();
     }
   }
 
@@ -256,7 +424,9 @@ class _PoolScreenState extends State<PoolScreen>
                                 ),
                               ),
                               Text(
-                                _table.match
+                                _remote
+                                    ? l.boardGameRoomMatch
+                                    : _table.match
                                     ? l.poolLocalMatch
                                     : l.poolPractice,
                                 style: const TextStyle(
@@ -285,10 +455,11 @@ class _PoolScreenState extends State<PoolScreen>
                             }
                           },
                           itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'new',
-                              child: Text(l.poolReset),
-                            ),
+                            if (!_remote || widget.connection!.isHost)
+                              PopupMenuItem(
+                                value: 'new',
+                                child: Text(l.poolReset),
+                              ),
                             PopupMenuItem(
                               value: 'sound',
                               child: Text(_sound ? l.poolMute : l.poolUnmute),
@@ -678,7 +849,9 @@ class _PoolScreenState extends State<PoolScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            l.poolPlayer(player + 1),
+            _remote && player < widget.connection!.players.length
+                ? widget.connection!.players[player].name
+                : l.poolPlayer(player + 1),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

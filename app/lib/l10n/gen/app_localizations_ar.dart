@@ -10,6 +10,179 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get ludoGameEnded => 'أنهى المضيف هذه اللعبة.';
+
+  @override
+  String get ludoTitle => 'لودو';
+
+  @override
+  String get ludoClose => 'إغلاق';
+
+  @override
+  String get ludoConnectionError =>
+      'تعذر تحديث اللعبة. أعد الاتصال وحاول مجدداً.';
+
+  @override
+  String get ludoCreate => 'إنشاء لعبة';
+
+  @override
+  String ludoDiceValue(int value) {
+    return 'النرد: $value';
+  }
+
+  @override
+  String ludoHomeCount(int count) {
+    return '$count/4 وصلت';
+  }
+
+  @override
+  String get ludoJoin => 'الانضمام كلاعب';
+
+  @override
+  String get ludoLobbyBody =>
+      'يمكن لعضوين إلى أربعة الانضمام. يبدأ المضيف اللعبة ويمكن للبقية المشاهدة.';
+
+  @override
+  String get ludoLobbyTitle => 'ردهة لودو';
+
+  @override
+  String get ludoLocalPractice => 'لعبة محلية · شارك هذا الهاتف';
+
+  @override
+  String ludoMoveToken(int number) {
+    return 'تحريك القطعة $number';
+  }
+
+  @override
+  String get ludoNewGame => 'لعبة جديدة';
+
+  @override
+  String ludoPlayer(int number) {
+    return 'اللاعب $number';
+  }
+
+  @override
+  String ludoPlayerCount(int count) {
+    return '$count لاعبين';
+  }
+
+  @override
+  String get ludoRetry => 'إعادة المحاولة';
+
+  @override
+  String get ludoRoll => 'ارمِ النرد';
+
+  @override
+  String get ludoRollHint => 'ارمِ النرد لبدء دورك.';
+
+  @override
+  String get ludoRulesTitle => 'طريقة اللعب';
+
+  @override
+  String get ludoRules =>
+      'تحتاج إلى ستة لإخراج قطعة. تحرك مع عقارب الساعة ثم ادخل مسار بيتك. إذا وصلت إلى مربع الخصم، تعود قطعته إلى البداية. مربعات النجمة والبداية آمنة. تحتاج إلى رقم مطابق للوصول للنهاية. أوصل القطع الأربع للفوز.\n\nالستة أو التقاط قطعة أو إنهاء قطعة تمنح دوراً إضافياً. ثلاث ستات متتالية تفقدك الدور. يمكن للقطع مشاركة المربعات؛ لا توجد حواجز في هذه النسخة.';
+
+  @override
+  String get ludoSpectating => 'مشاهدة لعبة الغرفة';
+
+  @override
+  String get ludoStart => 'ابدأ اللعبة';
+
+  @override
+  String ludoTurn(String name) {
+    return 'دور $name';
+  }
+
+  @override
+  String get ludoWaitingHost => 'بانتظار المضيف…';
+
+  @override
+  String ludoWinner(String name) {
+    return 'فاز $name!';
+  }
+
+  @override
+  String get ludoChooseToken => 'اختر قطعة مضيئة.';
+
+  @override
+  String get ludoEndGame => 'إنهاء اللعبة';
+
+  @override
+  String get ludoEndConfirm => 'إنهاء هذه اللعبة للجميع؟';
+
+  @override
+  String get ludoConfirm => 'تأكيد';
+
+  @override
+  String get ludoCancel => 'إلغاء';
+
+  @override
+  String get boardGameLobby => 'ردهة اللعبة';
+
+  @override
+  String get boardGameRetry => 'إعادة المحاولة';
+
+  @override
+  String get boardGameCreate => 'إنشاء لعبة';
+
+  @override
+  String get boardGameJoin => 'الانضمام كلاعب';
+
+  @override
+  String get boardGameStart => 'ابدأ اللعبة';
+
+  @override
+  String get boardGameJoined => 'انضممت! بانتظار المضيف لبدء اللعبة.';
+
+  @override
+  String get boardGameWaitHost => 'بانتظار صاحب الغرفة لإنشاء اللعبة.';
+
+  @override
+  String get boardGameRoomMatch => 'مباراة الغرفة';
+
+  @override
+  String get boardGameLocal => 'اللعب على هذا الهاتف';
+
+  @override
+  String get boardGameSending => 'جارٍ تأكيد حركتك…';
+
+  @override
+  String get boardGameConnectionLost => 'انقطع الاتصال. جارٍ إعادة الاتصال…';
+
+  @override
+  String get boardGameActionFailed => 'لم تتأكد الحركة. جارٍ تحديث اللعبة…';
+
+  @override
+  String boardGameWinner(String name) {
+    return 'فاز $name!';
+  }
+
+  @override
+  String boardGameTurn(String name) {
+    return 'دور $name · مشاهدة';
+  }
+
+  @override
+  String get boardGameFinished => 'انتهت اللعبة';
+
+  @override
+  String get boardGameEnd => 'إنهاء اللعبة';
+
+  @override
+  String get boardGameEndConfirm =>
+      'ستنتهي اللعبة الحالية للجميع. هل تريد المتابعة؟';
+
+  @override
+  String get boardGameConfirm => 'تأكيد';
+
+  @override
+  String get boardGameCancel => 'إلغاء';
+
+  @override
+  String get poolRoomLobbyHint =>
+      'ينضم عضوان للعب ويبدأ المضيف المباراة، ويمكن للبقية المشاهدة.';
+
+  @override
   String get poolTitle => 'بلياردو 8';
 
   @override

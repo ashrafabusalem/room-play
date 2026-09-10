@@ -98,6 +98,306 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @ludoGameEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'The host ended this game.'**
+  String get ludoGameEnded;
+
+  /// No description provided for @ludoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ludo'**
+  String get ludoTitle;
+
+  /// No description provided for @ludoClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get ludoClose;
+
+  /// No description provided for @ludoConnectionError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the game. Reconnect and retry.'**
+  String get ludoConnectionError;
+
+  /// No description provided for @ludoCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create game'**
+  String get ludoCreate;
+
+  /// No description provided for @ludoDiceValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Dice: {value}'**
+  String ludoDiceValue(int value);
+
+  /// No description provided for @ludoHomeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}/4 home'**
+  String ludoHomeCount(int count);
+
+  /// No description provided for @ludoJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join as player'**
+  String get ludoJoin;
+
+  /// No description provided for @ludoLobbyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Two to four members can join. The host starts the game; other members can watch.'**
+  String get ludoLobbyBody;
+
+  /// No description provided for @ludoLobbyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ludo lobby'**
+  String get ludoLobbyTitle;
+
+  /// No description provided for @ludoLocalPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Local game · Share this phone'**
+  String get ludoLocalPractice;
+
+  /// No description provided for @ludoMoveToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Move token {number}'**
+  String ludoMoveToken(int number);
+
+  /// No description provided for @ludoNewGame.
+  ///
+  /// In en, this message translates to:
+  /// **'New game'**
+  String get ludoNewGame;
+
+  /// No description provided for @ludoPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Player {number}'**
+  String ludoPlayer(int number);
+
+  /// No description provided for @ludoPlayerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} players'**
+  String ludoPlayerCount(int count);
+
+  /// No description provided for @ludoRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get ludoRetry;
+
+  /// No description provided for @ludoRoll.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll dice'**
+  String get ludoRoll;
+
+  /// No description provided for @ludoRollHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll the dice to begin your turn.'**
+  String get ludoRollHint;
+
+  /// No description provided for @ludoRulesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How to play'**
+  String get ludoRulesTitle;
+
+  /// No description provided for @ludoRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll a six to bring a token out. Move clockwise, then enter your own home lane. Land on an opponent to send their token back to its yard. Star squares and starting squares are safe. An exact roll is required to finish. Bring all four tokens home to win.\n\nA six, capture or finished token grants an extra turn. Three consecutive sixes forfeit the turn. Tokens can share squares; this version has no blockades.'**
+  String get ludoRules;
+
+  /// No description provided for @ludoSpectating.
+  ///
+  /// In en, this message translates to:
+  /// **'Watching the room game'**
+  String get ludoSpectating;
+
+  /// No description provided for @ludoStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start game'**
+  String get ludoStart;
+
+  /// No description provided for @ludoTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s turn'**
+  String ludoTurn(String name);
+
+  /// No description provided for @ludoWaitingHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the host…'**
+  String get ludoWaitingHost;
+
+  /// No description provided for @ludoWinner.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wins!'**
+  String ludoWinner(String name);
+
+  /// No description provided for @ludoChooseToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a highlighted token.'**
+  String get ludoChooseToken;
+
+  /// No description provided for @ludoEndGame.
+  ///
+  /// In en, this message translates to:
+  /// **'End game'**
+  String get ludoEndGame;
+
+  /// No description provided for @ludoEndConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'End this game for everyone?'**
+  String get ludoEndConfirm;
+
+  /// No description provided for @ludoConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get ludoConfirm;
+
+  /// No description provided for @ludoCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get ludoCancel;
+
+  /// No description provided for @boardGameLobby.
+  ///
+  /// In en, this message translates to:
+  /// **'Game lobby'**
+  String get boardGameLobby;
+
+  /// No description provided for @boardGameRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get boardGameRetry;
+
+  /// No description provided for @boardGameCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create game'**
+  String get boardGameCreate;
+
+  /// No description provided for @boardGameJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join as player'**
+  String get boardGameJoin;
+
+  /// No description provided for @boardGameStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start game'**
+  String get boardGameStart;
+
+  /// No description provided for @boardGameJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re in! Waiting for the host to start.'**
+  String get boardGameJoined;
+
+  /// No description provided for @boardGameWaitHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the room host to create a game.'**
+  String get boardGameWaitHost;
+
+  /// No description provided for @boardGameRoomMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Room match'**
+  String get boardGameRoomMatch;
+
+  /// No description provided for @boardGameLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Play on this phone'**
+  String get boardGameLocal;
+
+  /// No description provided for @boardGameSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming your move…'**
+  String get boardGameSending;
+
+  /// No description provided for @boardGameConnectionLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection interrupted. Reconnecting…'**
+  String get boardGameConnectionLost;
+
+  /// No description provided for @boardGameActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Move not confirmed. Refreshing the game…'**
+  String get boardGameActionFailed;
+
+  /// No description provided for @boardGameWinner.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} wins!'**
+  String boardGameWinner(String name);
+
+  /// No description provided for @boardGameTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\'s turn · Watching'**
+  String boardGameTurn(String name);
+
+  /// No description provided for @boardGameFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Game ended'**
+  String get boardGameFinished;
+
+  /// No description provided for @boardGameEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End game'**
+  String get boardGameEnd;
+
+  /// No description provided for @boardGameEndConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The current game will end for everyone. Continue?'**
+  String get boardGameEndConfirm;
+
+  /// No description provided for @boardGameConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get boardGameConfirm;
+
+  /// No description provided for @boardGameCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get boardGameCancel;
+
+  /// No description provided for @poolRoomLobbyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Two members join to play. The host starts the match; everyone else can watch.'**
+  String get poolRoomLobbyHint;
+
   /// No description provided for @poolTitle.
   ///
   /// In en, this message translates to:

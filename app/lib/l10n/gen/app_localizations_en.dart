@@ -10,6 +10,180 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get ludoGameEnded => 'The host ended this game.';
+
+  @override
+  String get ludoTitle => 'Ludo';
+
+  @override
+  String get ludoClose => 'Close';
+
+  @override
+  String get ludoConnectionError =>
+      'Couldn\'t update the game. Reconnect and retry.';
+
+  @override
+  String get ludoCreate => 'Create game';
+
+  @override
+  String ludoDiceValue(int value) {
+    return 'Dice: $value';
+  }
+
+  @override
+  String ludoHomeCount(int count) {
+    return '$count/4 home';
+  }
+
+  @override
+  String get ludoJoin => 'Join as player';
+
+  @override
+  String get ludoLobbyBody =>
+      'Two to four members can join. The host starts the game; other members can watch.';
+
+  @override
+  String get ludoLobbyTitle => 'Ludo lobby';
+
+  @override
+  String get ludoLocalPractice => 'Local game · Share this phone';
+
+  @override
+  String ludoMoveToken(int number) {
+    return 'Move token $number';
+  }
+
+  @override
+  String get ludoNewGame => 'New game';
+
+  @override
+  String ludoPlayer(int number) {
+    return 'Player $number';
+  }
+
+  @override
+  String ludoPlayerCount(int count) {
+    return '$count players';
+  }
+
+  @override
+  String get ludoRetry => 'Retry';
+
+  @override
+  String get ludoRoll => 'Roll dice';
+
+  @override
+  String get ludoRollHint => 'Roll the dice to begin your turn.';
+
+  @override
+  String get ludoRulesTitle => 'How to play';
+
+  @override
+  String get ludoRules =>
+      'Roll a six to bring a token out. Move clockwise, then enter your own home lane. Land on an opponent to send their token back to its yard. Star squares and starting squares are safe. An exact roll is required to finish. Bring all four tokens home to win.\n\nA six, capture or finished token grants an extra turn. Three consecutive sixes forfeit the turn. Tokens can share squares; this version has no blockades.';
+
+  @override
+  String get ludoSpectating => 'Watching the room game';
+
+  @override
+  String get ludoStart => 'Start game';
+
+  @override
+  String ludoTurn(String name) {
+    return '$name\'s turn';
+  }
+
+  @override
+  String get ludoWaitingHost => 'Waiting for the host…';
+
+  @override
+  String ludoWinner(String name) {
+    return '$name wins!';
+  }
+
+  @override
+  String get ludoChooseToken => 'Choose a highlighted token.';
+
+  @override
+  String get ludoEndGame => 'End game';
+
+  @override
+  String get ludoEndConfirm => 'End this game for everyone?';
+
+  @override
+  String get ludoConfirm => 'Confirm';
+
+  @override
+  String get ludoCancel => 'Cancel';
+
+  @override
+  String get boardGameLobby => 'Game lobby';
+
+  @override
+  String get boardGameRetry => 'Retry';
+
+  @override
+  String get boardGameCreate => 'Create game';
+
+  @override
+  String get boardGameJoin => 'Join as player';
+
+  @override
+  String get boardGameStart => 'Start game';
+
+  @override
+  String get boardGameJoined => 'You\'re in! Waiting for the host to start.';
+
+  @override
+  String get boardGameWaitHost => 'Waiting for the room host to create a game.';
+
+  @override
+  String get boardGameRoomMatch => 'Room match';
+
+  @override
+  String get boardGameLocal => 'Play on this phone';
+
+  @override
+  String get boardGameSending => 'Confirming your move…';
+
+  @override
+  String get boardGameConnectionLost => 'Connection interrupted. Reconnecting…';
+
+  @override
+  String get boardGameActionFailed =>
+      'Move not confirmed. Refreshing the game…';
+
+  @override
+  String boardGameWinner(String name) {
+    return '$name wins!';
+  }
+
+  @override
+  String boardGameTurn(String name) {
+    return '$name\'s turn · Watching';
+  }
+
+  @override
+  String get boardGameFinished => 'Game ended';
+
+  @override
+  String get boardGameEnd => 'End game';
+
+  @override
+  String get boardGameEndConfirm =>
+      'The current game will end for everyone. Continue?';
+
+  @override
+  String get boardGameConfirm => 'Confirm';
+
+  @override
+  String get boardGameCancel => 'Cancel';
+
+  @override
+  String get poolRoomLobbyHint =>
+      'Two members join to play. The host starts the match; everyone else can watch.';
+
+  @override
   String get poolTitle => '8 BALL';
 
   @override
