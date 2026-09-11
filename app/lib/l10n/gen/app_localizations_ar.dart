@@ -10,6 +10,77 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get catalogSeatsHint =>
+      'تحتاج هذه اللعبة للاعبين جالسين. ادخل الغرفة واختر مقعداً ثم اضغط لعبة.';
+
+  @override
+  String get catalogIntro => 'اختر لعبة واجمع أصدقاء غرفتك.';
+
+  @override
+  String get catalogSearch => 'ابحث عن لعبة';
+
+  @override
+  String get catalogLocal => 'على هذا الهاتف';
+
+  @override
+  String get catalogNoResults => 'لا توجد ألعاب تطابق بحثك.';
+
+  @override
+  String get catalogTwo => 'لاعبان';
+
+  @override
+  String get catalogTwoFour => '٢–٤ لاعبين';
+
+  @override
+  String get catalogThreePlus => '٣ لاعبين جالسين أو أكثر';
+
+  @override
+  String get catalogTwoPlus => 'لاعبان جالسان أو أكثر';
+
+  @override
+  String get catalogPool => 'صوّب ضربتك وتحكّم بالدوران وأدخل كراتك.';
+
+  @override
+  String get catalogLudo => 'سابق نحو النهاية والتقط قطع خصومك مع كل رمية.';
+
+  @override
+  String get catalogSpy => 'كلمة سرية وجاسوس متخفٍ. اكتشف من يخادع.';
+
+  @override
+  String get catalogTruth => 'تبادل الأسئلة الصريحة والتحديات المرحة.';
+
+  @override
+  String get catalogCards => 'طابق الألوان وغيّرها وكن أول من ينهي أوراقه.';
+
+  @override
+  String get catalogPending => 'غير متاحة بعد';
+
+  @override
+  String get catalogCreate => 'إنشاء لعبة';
+
+  @override
+  String get catalogJoin => 'انضم للعبة';
+
+  @override
+  String get catalogHostHint =>
+      'اختر غرفتك ثم أنشئ أو استأنف ردهة اللعبة. ينضم اللاعبون قبل أن تبدأ.';
+
+  @override
+  String get catalogJoinHint =>
+      'اختر غرفة لدخول لعبتها. يفتح صاحب الغرفة الردهة، وقد لا تكون المباراة بدأت بعد.';
+
+  @override
+  String get catalogNoHostRoom => 'ليس لديك غرفة مفتوحة بعد.';
+
+  @override
+  String get catalogNewRoom => 'إنشاء غرفة';
+
+  @override
+  String catalogMembers(int count) {
+    return '$count أشخاص في الغرفة';
+  }
+
+  @override
   String get cardsTitle => 'Color Clash';
 
   @override

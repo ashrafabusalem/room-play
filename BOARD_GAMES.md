@@ -1,5 +1,21 @@
 # Room Pool and Ludo — v31
 
+## Games catalogue — v33
+
+Searchable bilingual cards replace mock online-player totals with supported
+player counts. Create game selects a room owned by the signed-in user (or opens
+the existing room-creation form); Join game lets the user choose a room. Neither
+action creates a match merely by browsing. The game lobby remains the place to
+create/start the match. Room membership counts are labelled as room counts,
+not running-match counts. The picker follows all room-list pages and uses the
+explicit host identity, including when the host is not currently a member.
+
+Pool/Ludo retain same-phone play separately. Spy/Truth or Dare open the room so
+players can take seats before entering the game. Color Clash is visibly marked
+not live in this catalogue while deployment is deferred; enable its catalogue
+entry only after the card API is deployed. No emulator or server deployment was
+used for this UI phase.
+
 ## Color Clash — v32
 
 The Home Games category now opens the Games catalogue. Color Clash is an

@@ -15,14 +15,27 @@ class RoomRepository {
     }
   }
 
-  Future<List<Room>> rooms({bool favorites = false}) async {
-    final response = await _api.get(favorites ? '/favorite-rooms' : '/rooms');
-    final raw = response['data'];
-    if (raw is! List) throw const FormatException('Missing room list');
-    return raw
-        .whereType<Map<String, dynamic>>()
-        .map((json) => Room.fromJson(json, currentUserId: currentUserId))
-        .toList(growable: false);
+  Future<List<Room>> rooms({
+    bool favorites = false,
+    bool allPages = false,
+  }) async {
+    final result = <Room>[];
+    var page = 1;
+    while (true) {
+      final path = favorites ? '/favorite-rooms' : '/rooms';
+      final response = await _api.get(page == 1 ? path : '$path?page=$page');
+      final raw = response['data'];
+      if (raw is! List) throw const FormatException('Missing room list');
+      result.addAll(
+        raw
+            .whereType<Map<String, dynamic>>()
+            .map((json) => Room.fromJson(json, currentUserId: currentUserId))
+            .toList(growable: false),
+      );
+      final lastPage = (response['meta'] as Map?)?['last_page'] as int? ?? 1;
+      if (!allPages || page >= lastPage) return result;
+      page++;
+    }
   }
 
   Future<Room> show(String id) => _room(_api.get('/rooms/$id'));

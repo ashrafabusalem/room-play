@@ -188,7 +188,7 @@ void main() {
     await _pumpApp(tester);
     await tester.tap(find.text('Games').first);
     await tester.pumpAndSettle();
-    expect(find.text('Color Clash'), findsOneWidget);
+    expect(find.text('Search games'), findsOneWidget);
   });
 
   testWidgets('create room button opens the room form and close only closes', (
@@ -259,7 +259,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Games'), findsWidgets);
-    expect(find.text('Play'), findsWidgets);
+    expect(find.text('Create game'), findsWidgets);
+    expect(find.text('Join game'), findsWidgets);
   });
 
   // ------------------------------------------------------------ localisation

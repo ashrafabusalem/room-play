@@ -10,6 +10,82 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get catalogSeatsHint =>
+      'This game needs seated players. Enter the room, take a seat, then tap Game.';
+
+  @override
+  String get catalogIntro => 'Pick a game. Bring your room together.';
+
+  @override
+  String get catalogSearch => 'Search games';
+
+  @override
+  String get catalogLocal => 'On this phone';
+
+  @override
+  String get catalogNoResults => 'No games match your search.';
+
+  @override
+  String get catalogTwo => '2 players';
+
+  @override
+  String get catalogTwoFour => '2–4 players';
+
+  @override
+  String get catalogThreePlus => '3+ seated players';
+
+  @override
+  String get catalogTwoPlus => '2+ seated players';
+
+  @override
+  String get catalogPool =>
+      'Line up your shot, control the spin and clear the table.';
+
+  @override
+  String get catalogLudo =>
+      'Race home, capture rivals and make every roll count.';
+
+  @override
+  String get catalogSpy =>
+      'One secret word. One hidden spy. Find out who is bluffing.';
+
+  @override
+  String get catalogTruth =>
+      'Take turns with revealing questions and playful challenges.';
+
+  @override
+  String get catalogCards =>
+      'Match colours, play wild cards and be first to empty your hand.';
+
+  @override
+  String get catalogPending => 'Not live yet';
+
+  @override
+  String get catalogCreate => 'Create game';
+
+  @override
+  String get catalogJoin => 'Join game';
+
+  @override
+  String get catalogHostHint =>
+      'Choose your room, then create or resume its game lobby. Players join before you start.';
+
+  @override
+  String get catalogJoinHint =>
+      'Choose a room to enter its game. The host opens the lobby; a match may not have started yet.';
+
+  @override
+  String get catalogNoHostRoom => 'You don’t have an open room yet.';
+
+  @override
+  String get catalogNewRoom => 'Create a room';
+
+  @override
+  String catalogMembers(int count) {
+    return '$count people in room';
+  }
+
+  @override
   String get cardsTitle => 'Color Clash';
 
   @override

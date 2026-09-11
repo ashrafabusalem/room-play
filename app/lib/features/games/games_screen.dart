@@ -1,367 +1,435 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
-import '../../data/mock_data.dart';
 import '../../data/models.dart';
 import '../../data/room_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../auth/auth_controller.dart';
+import '../create/create_room_screen.dart';
+import 'pool_screen.dart';
+import 'room_pool_screen.dart';
+import 'ludo_screen.dart';
 import 'spy_game_screen.dart';
 import 'truth_or_dare_screen.dart';
-import 'pool_screen.dart';
-import 'ludo_screen.dart';
-import 'color_clash_screen.dart';
+import 'game_artwork.dart';
 
-/// The catalogue filters.
-///
-/// An enum rather than a list of strings: the labels are translated, so
-/// switching on display text would silently stop matching the moment the user
-/// changes language.
-enum GameFilter { all, popular, isNew, board, party, action }
+enum CatalogFilter { all, board, party, local }
 
-extension _GameFilterLabel on GameFilter {
-  String label(AppLocalizations l10n) => switch (this) {
-    GameFilter.all => l10n.filterAll,
-    GameFilter.popular => l10n.filterPopular,
-    GameFilter.isNew => l10n.filterNew,
-    GameFilter.board => l10n.filterBoard,
-    GameFilter.party => l10n.filterParty,
-    GameFilter.action => l10n.filterAction,
+enum CatalogGame { pool, ludo, spy, truth, cards }
+
+extension CatalogDetails on CatalogGame {
+  String title(AppLocalizations l) => switch (this) {
+    CatalogGame.pool => l.poolTitle,
+    CatalogGame.ludo => l.ludoTitle,
+    CatalogGame.spy => l.spyTitle,
+    CatalogGame.truth => l.truthDareTitle,
+    CatalogGame.cards => l.cardsTitle,
+  };
+  bool get local => this == CatalogGame.pool || this == CatalogGame.ludo;
+  bool get live => this != CatalogGame.cards;
+  String players(AppLocalizations l) => switch (this) {
+    CatalogGame.pool => l.catalogTwo,
+    CatalogGame.ludo || CatalogGame.cards => l.catalogTwoFour,
+    CatalogGame.spy => l.catalogThreePlus,
+    CatalogGame.truth => l.catalogTwoPlus,
+  };
+  String description(AppLocalizations l) => switch (this) {
+    CatalogGame.pool => l.catalogPool,
+    CatalogGame.ludo => l.catalogLudo,
+    CatalogGame.spy => l.catalogSpy,
+    CatalogGame.truth => l.catalogTruth,
+    CatalogGame.cards => l.catalogCards,
   };
 }
 
-/// Full games catalogue with category filters.
 class GamesScreen extends StatefulWidget {
   const GamesScreen({super.key});
-
   @override
   State<GamesScreen> createState() => _GamesScreenState();
 }
 
 class _GamesScreenState extends State<GamesScreen> {
-  static const _repo = MockRepository();
-
-  GameFilter _filter = GameFilter.all;
-
-  List<Game> get _visible {
-    final all = [
-      const Game(
-        id: 'cards',
-        name: 'Color Clash',
-        category: GameCategory.party,
-        playersOnline: 0,
-        glyph: '🃏',
-        gradient: [AppColors.danger, AppColors.primary],
-        isNew: true,
-      ),
-      ..._repo.games().where(
-        (game) => game.id == 'spy' || game.id == 'truthordare',
-      ),
-      const Game(
-        id: 'pool',
-        name: '8-ball Pool',
-        category: GameCategory.board,
-        playersOnline: 0,
-        glyph: '🎱',
-        gradient: [AppColors.micActive, AppColors.success],
-        isNew: true,
-      ),
-      const Game(
-        id: 'ludo',
-        name: 'Ludo',
-        category: GameCategory.board,
-        playersOnline: 0,
-        glyph: '🎲',
-        gradient: [AppColors.primary, AppColors.levelPink],
-        isNew: true,
-      ),
-    ];
-    return switch (_filter) {
-      GameFilter.popular =>
-        (all.toList()
-          ..sort((a, b) => b.playersOnline.compareTo(a.playersOnline))),
-      GameFilter.isNew => all.where((g) => g.isNew).toList(),
-      GameFilter.board =>
-        all.where((g) => g.category == GameCategory.board).toList(),
-      GameFilter.party =>
-        all.where((g) => g.category == GameCategory.party).toList(),
-      GameFilter.action =>
-        all.where((g) => g.category == GameCategory.action).toList(),
-      GameFilter.all => all,
-    };
-  }
-
-  Future<void> _play(Game game) async {
-    if (game.id == 'pool' || game.id == 'ludo') {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              game.id == 'pool' ? const PoolScreen() : const LudoScreen(),
-        ),
-      );
-      return;
-    }
+  CatalogFilter _filter = CatalogFilter.all;
+  String _query = '';
+  @override
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final auth = AuthScope.of(context);
-    final repository = RoomRepository(auth.api, currentUserId: auth.publicId);
-    List<Room> rooms;
-    try {
-      rooms = await repository.rooms();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l.errorNetwork)));
-      }
-      return;
-    }
-    if (!mounted) return;
-    if (rooms.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.gameNoRooms)));
-      return;
-    }
-    final selected = await showModalBottomSheet<Room>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(title: Text(l.gameChooseRoom)),
-            for (final room in rooms)
-              ListTile(
-                leading: const Icon(Icons.graphic_eq_rounded),
-                title: Text(room.name, textDirection: directionOf(room.name)),
-                subtitle: Text(l.playersPlaying('${room.memberCount}')),
-                onTap: () => Navigator.pop(context, room),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || selected == null) return;
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AlertDialog(
-        content: Row(
-          children: [
-            const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 16),
-            Expanded(child: Text(l.gameJoiningRoom)),
-          ],
-        ),
-      ),
-    );
-    try {
-      final room = await repository.join(selected.id);
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => game.id == 'cards'
-              ? ColorClashScreen(room: room)
-              : game.id == 'spy'
-              ? SpyGameScreen(room: room)
-              : TruthOrDareScreen(room: room),
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        Navigator.of(context).pop();
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l.errorUnexpected)));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final games = _visible;
-
+    final games = CatalogGame.values
+        .where(
+          (g) =>
+              ('${g.title(l)} ${g.name}').toLowerCase().contains(
+                _query.trim().toLowerCase(),
+              ) &&
+              switch (_filter) {
+                CatalogFilter.all => true,
+                CatalogFilter.board => g.local,
+                CatalogFilter.party => !g.local,
+                CatalogFilter.local => g.local,
+              },
+        )
+        .toList();
     return Scaffold(
-      appBar: AppBar(
-        leading: const BackButton(),
-        title: Text(l10n.gamesTitle),
-        actions: const [
-          Icon(Icons.search_rounded),
-          SizedBox(width: AppSizes.gutter),
-        ],
-      ),
-      body: Column(
-        children: [
-          _FilterTabs(
-            selected: _filter,
-            onSelect: (f) => setState(() => _filter = f),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: games.isEmpty
-                ? NotDesignedYet(
-                    screen: l10n.gamesEmptyTitle,
-                    note: l10n.gamesEmptyBody,
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSizes.gutter,
-                      12,
-                      AppSizes.gutter,
-                      24,
-                    ),
-                    itemCount: games.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) =>
-                        _GameRow(game: games[i], onPlay: () => _play(games[i])),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FilterTabs extends StatelessWidget {
-  const _FilterTabs({required this.selected, required this.onSelect});
-
-  final GameFilter selected;
-  final ValueChanged<GameFilter> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    return SizedBox(
-      height: 44,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSizes.gutter),
-        itemCount: GameFilter.values.length,
-        itemBuilder: (context, i) {
-          final filter = GameFilter.values[i];
-          final active = filter == selected;
-          return GestureDetector(
-            onTap: () => onSelect(filter),
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              alignment: Alignment.center,
+      appBar: AppBar(title: Text(l.gamesTitle)),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    filter.label(l10n),
-                    style: TextStyle(
-                      fontFamily: kFontFamily,
-                      fontFamilyFallback: kFontFallback,
-                      fontSize: 14,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                      color: active
-                          ? AppColors.textPrimary
-                          : AppColors.textSecondary,
+                    l.catalogIntro,
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: InputDecoration(
+                      hintText: l.catalogSearch,
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Container(
-                    height: 2.5,
-                    width: active ? 22 : 0,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(999),
+                  const SizedBox(height: 12),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final f in CatalogFilter.values)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: ChoiceChip(
+                              selected: _filter == f,
+                              onSelected: (_) => setState(() => _filter = f),
+                              label: Text(switch (f) {
+                                CatalogFilter.all => l.filterAll,
+                                CatalogFilter.board => l.filterBoard,
+                                CatalogFilter.party => l.filterParty,
+                                CatalogFilter.local => l.catalogLocal,
+                              }),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          );
-        },
+            Expanded(
+              child: games.isEmpty
+                  ? Center(child: Text(l.catalogNoResults))
+                  : ListView.separated(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        16,
+                        0,
+                        16,
+                        24,
+                      ),
+                      itemCount: games.length,
+                      separatorBuilder: (_, i) => const SizedBox(height: 14),
+                      itemBuilder: (context, i) {
+                        final game = games[i];
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: AppColors.line),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    GameArtwork(game: game.name),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            game.title(l),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleLarge,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            game.players(l),
+                                            style: const TextStyle(
+                                              color: AppColors.gold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  game.description(l),
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                if (!game.live)
+                                  Text(
+                                    l.catalogPending,
+                                    style: const TextStyle(
+                                      color: AppColors.warning,
+                                    ),
+                                  )
+                                else
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      FilledButton.icon(
+                                        onPressed: () => _open(game, true),
+                                        icon: const Icon(Icons.add),
+                                        label: Text(l.catalogCreate),
+                                      ),
+                                      OutlinedButton.icon(
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor:
+                                              AppColors.textPrimary,
+                                        ),
+                                        onPressed: () => _open(game, false),
+                                        icon: const Icon(Icons.group_outlined),
+                                        label: Text(l.catalogJoin),
+                                      ),
+                                      if (game.local)
+                                        TextButton(
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: AppColors.accent,
+                                          ),
+                                          onPressed: () =>
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute<void>(
+                                                  builder: (_) =>
+                                                      game == CatalogGame.pool
+                                                      ? const PoolScreen()
+                                                      : const LudoScreen(),
+                                                ),
+                                              ),
+                                          child: Text(l.catalogLocal),
+                                        ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
+
+  void _open(CatalogGame game, bool create) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => GameRoomPicker(game: game, create: create),
+    ),
+  );
 }
 
-class _GameRow extends StatelessWidget {
-  const _GameRow({required this.game, required this.onPlay});
+/// Choosing a room is read-only until the user taps it.
+class GameRoomPicker extends StatefulWidget {
+  const GameRoomPicker({super.key, required this.game, required this.create});
+  final CatalogGame game;
+  final bool create;
+  @override
+  State<GameRoomPicker> createState() => _GameRoomPickerState();
+}
 
-  final Game game;
-  final VoidCallback onPlay;
+class _GameRoomPickerState extends State<GameRoomPicker> {
+  List<Room>? _rooms;
+  bool _error = false, _busy = false, _started = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _rooms = null;
+      _error = false;
+    });
+    final auth = AuthScope.of(context);
+    try {
+      final rooms = await RoomRepository(
+        auth.api,
+        currentUserId: auth.publicId,
+      ).rooms(allPages: true);
+      if (mounted) {
+        setState(
+          () => _rooms = rooms
+              .where(
+                (r) =>
+                    !r.isClosed &&
+                    (!widget.create ||
+                        (auth.publicId != null && r.hostId == auth.publicId) ||
+                        r.members.any((u) => u.isMe && u.isHost)),
+              )
+              .toList(),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    }
+  }
+
+  Future<void> _enter(Room room, {bool alreadyJoined = false}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final auth = AuthScope.of(context);
+      final joined = alreadyJoined
+          ? room
+          : await RoomRepository(
+              auth.api,
+              currentUserId: auth.publicId,
+            ).join(room.id);
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => switch (widget.game) {
+            CatalogGame.pool => RoomPoolScreen(room: joined),
+            CatalogGame.ludo => LudoScreen(room: joined),
+            CatalogGame.spy => SpyGameScreen(room: joined),
+            CatalogGame.truth => TruthOrDareScreen(room: joined),
+            CatalogGame.cards => throw StateError('Not deployed'),
+          },
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _newRoom() async {
+    final room = await Navigator.of(
+      context,
+    ).push<Room>(MaterialPageRoute(builder: (_) => const CreateRoomScreen()));
+    if (room != null && mounted) {
+      await _enter(room, alreadyJoined: true);
+      if (mounted) await _load();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        GlyphTile(glyph: game.glyph, gradient: game.gradient, size: 52),
-        const SizedBox(width: 12),
-        Expanded(
+    final l = AppLocalizations.of(context);
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        appBar: AppBar(title: Text(widget.game.title(l))),
+        body: SafeArea(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                game.name,
-                textDirection: directionOf(game.name),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: kFontFamily,
-                  fontFamilyFallback: kFontFallback,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.create ? l.catalogCreate : l.catalogJoin,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(widget.create ? l.catalogHostHint : l.catalogJoinHint),
+                    if (widget.game == CatalogGame.spy ||
+                        widget.game == CatalogGame.truth)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(l.catalogSeatsHint),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              if (game.id == 'pool' || game.id == 'ludo')
-                Text(
-                  game.id == 'pool'
-                      ? AppLocalizations.of(context).poolLocalMatch
-                      : AppLocalizations.of(context).boardGameLocal,
-                  style: Theme.of(context).textTheme.bodySmall,
-                )
-              else
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.person_rounded,
-                      size: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      game.playersLabel,
-                      style: const TextStyle(
-                        fontFamily: kFontFamily,
-                        fontFamilyFallback: kFontFallback,
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
+              if (_busy) const LinearProgressIndicator(),
+              Expanded(
+                child: _error
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(l.errorNetwork),
+                            TextButton(
+                              onPressed: _load,
+                              child: Text(l.boardGameRetry),
+                            ),
+                          ],
+                        ),
+                      )
+                    : _rooms == null
+                    ? const Center(child: CircularProgressIndicator())
+                    : _rooms!.isEmpty
+                    ? Center(
+                        child: Text(
+                          widget.create ? l.catalogNoHostRoom : l.gameNoRooms,
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: _rooms!.length,
+                        itemBuilder: (context, i) {
+                          final room = _rooms![i];
+                          return ListTile(
+                            leading: Icon(
+                              room.isLocked
+                                  ? Icons.lock_outline
+                                  : Icons.graphic_eq,
+                              color: AppColors.accent,
+                            ),
+                            title: Text(
+                              room.name,
+                              textDirection: directionOf(room.name),
+                            ),
+                            subtitle: Text(l.catalogMembers(room.memberCount)),
+                            trailing: Icon(
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? Icons.chevron_left
+                                  : Icons.chevron_right,
+                            ),
+                            onTap: _busy ? null : () => _enter(room),
+                          );
+                        },
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    CountPill(
-                      label: game.category.label(AppLocalizations.of(context)),
-                      dense: true,
-                    ),
-                  ],
+              ),
+              if (widget.create && !_error && _rooms != null && _rooms!.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton(
+                    onPressed: _busy ? null : _newRoom,
+                    child: Text(l.catalogNewRoom),
+                  ),
                 ),
             ],
           ),
         ),
-        const SizedBox(width: 8),
-        FilledButton(
-          onPressed: onPlay,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primaryAlt,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: Text(AppLocalizations.of(context).actionPlay),
-        ),
-      ],
+      ),
     );
   }
 }

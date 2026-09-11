@@ -98,6 +98,138 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @catalogSeatsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This game needs seated players. Enter the room, take a seat, then tap Game.'**
+  String get catalogSeatsHint;
+
+  /// No description provided for @catalogIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a game. Bring your room together.'**
+  String get catalogIntro;
+
+  /// No description provided for @catalogSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search games'**
+  String get catalogSearch;
+
+  /// No description provided for @catalogLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'On this phone'**
+  String get catalogLocal;
+
+  /// No description provided for @catalogNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No games match your search.'**
+  String get catalogNoResults;
+
+  /// No description provided for @catalogTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'2 players'**
+  String get catalogTwo;
+
+  /// No description provided for @catalogTwoFour.
+  ///
+  /// In en, this message translates to:
+  /// **'2–4 players'**
+  String get catalogTwoFour;
+
+  /// No description provided for @catalogThreePlus.
+  ///
+  /// In en, this message translates to:
+  /// **'3+ seated players'**
+  String get catalogThreePlus;
+
+  /// No description provided for @catalogTwoPlus.
+  ///
+  /// In en, this message translates to:
+  /// **'2+ seated players'**
+  String get catalogTwoPlus;
+
+  /// No description provided for @catalogPool.
+  ///
+  /// In en, this message translates to:
+  /// **'Line up your shot, control the spin and clear the table.'**
+  String get catalogPool;
+
+  /// No description provided for @catalogLudo.
+  ///
+  /// In en, this message translates to:
+  /// **'Race home, capture rivals and make every roll count.'**
+  String get catalogLudo;
+
+  /// No description provided for @catalogSpy.
+  ///
+  /// In en, this message translates to:
+  /// **'One secret word. One hidden spy. Find out who is bluffing.'**
+  String get catalogSpy;
+
+  /// No description provided for @catalogTruth.
+  ///
+  /// In en, this message translates to:
+  /// **'Take turns with revealing questions and playful challenges.'**
+  String get catalogTruth;
+
+  /// No description provided for @catalogCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Match colours, play wild cards and be first to empty your hand.'**
+  String get catalogCards;
+
+  /// No description provided for @catalogPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Not live yet'**
+  String get catalogPending;
+
+  /// No description provided for @catalogCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create game'**
+  String get catalogCreate;
+
+  /// No description provided for @catalogJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join game'**
+  String get catalogJoin;
+
+  /// No description provided for @catalogHostHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your room, then create or resume its game lobby. Players join before you start.'**
+  String get catalogHostHint;
+
+  /// No description provided for @catalogJoinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a room to enter its game. The host opens the lobby; a match may not have started yet.'**
+  String get catalogJoinHint;
+
+  /// No description provided for @catalogNoHostRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'You don’t have an open room yet.'**
+  String get catalogNoHostRoom;
+
+  /// No description provided for @catalogNewRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a room'**
+  String get catalogNewRoom;
+
+  /// No description provided for @catalogMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} people in room'**
+  String catalogMembers(int count);
+
   /// No description provided for @cardsTitle.
   ///
   /// In en, this message translates to:

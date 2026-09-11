@@ -136,6 +136,7 @@ class Room {
     this.description,
     this.imageUrl,
     this.backgroundUrl,
+    this.hostId,
   });
 
   final String id;
@@ -155,6 +156,7 @@ class Room {
   final String? description;
   final String? imageUrl;
   final String? backgroundUrl;
+  final String? hostId;
 
   Room copyWith({List<Seat>? seats, List<AppUser>? members}) => Room(
     id: id,
@@ -172,6 +174,7 @@ class Room {
     description: description,
     imageUrl: imageUrl,
     backgroundUrl: backgroundUrl,
+    hostId: hostId,
   );
 
   factory Room.fromJson(Map<String, dynamic> json, {String? currentUserId}) {
@@ -199,6 +202,7 @@ class Room {
       description: json['description'] as String?,
       imageUrl: json['image_url'] as String?,
       backgroundUrl: json['background_url'] as String?,
+      hostId: (json['host'] as Map?)?['id']?.toString(),
     );
   }
 }
