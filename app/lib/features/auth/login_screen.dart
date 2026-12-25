@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api/api_error_messages.dart';
 import '../../core/api/api_exception.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import 'auth_controller.dart';
@@ -114,12 +114,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Text(
                             l10n.authForgotPassword,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: kFontFamily,
                               fontFamilyFallback: kFontFallback,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
+                              color: AppPalette.of(context).textSecondary,
                             ),
                           ),
                         ),

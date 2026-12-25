@@ -16,9 +16,20 @@ class ContentController extends Controller
     {
         $locale = str_starts_with(strtolower($request->header('Accept-Language', 'en')), 'ar') ? 'ar' : 'en';
         $settings = AppSetting::current();
+        $realtime = config('broadcasting.connections.reverb.public_options', []);
+        if (empty($realtime['host'])) $realtime = config('broadcasting.connections.reverb.options', []);
 
         return response()->json([
-            'banners' => Banner::currentlyVisible()->orderBy('sort_order')->get()->map(fn (Banner $banner) => [
+            'banners' => Banner::currentlyVisible()->where('placement', 'home')->orderBy('sort_order')->get()->map(fn (Banner $banner) => [
+                'id' => (string) $banner->id,
+                'title' => $banner->{"title_{$locale}"},
+                'subtitle' => $banner->{"subtitle_{$locale}"},
+                'cta' => $banner->{"cta_{$locale}"},
+                'image_url' => $this->url($banner->image_path),
+                'action_type' => $banner->action_type,
+                'action_value' => $banner->action_value,
+            ])->values(),
+            'room_banners' => Banner::currentlyVisible()->where('placement', 'rooms')->orderBy('sort_order')->get()->map(fn (Banner $banner) => [
                 'id' => (string) $banner->id,
                 'title' => $banner->{"title_{$locale}"},
                 'subtitle' => $banner->{"subtitle_{$locale}"},
@@ -55,9 +66,9 @@ class ContentController extends Controller
             // deliberately never sent to clients.
             'realtime' => [
                 'key' => config('broadcasting.connections.reverb.key'),
-                'host' => config('broadcasting.connections.reverb.options.host'),
-                'port' => (int) config('broadcasting.connections.reverb.options.port', 443),
-                'scheme' => config('broadcasting.connections.reverb.options.scheme', 'https'),
+                'host' => $realtime['host'] ?? null,
+                'port' => (int) ($realtime['port'] ?? 443),
+                'scheme' => $realtime['scheme'] ?? 'https',
             ],
         ]);
     }

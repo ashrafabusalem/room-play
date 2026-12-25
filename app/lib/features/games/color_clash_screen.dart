@@ -2,17 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../data/board_game_connection.dart';
 import '../../data/models.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
 import '../auth/auth_controller.dart';
+import 'game_invite_button.dart';
+import 'game_reward_notice.dart';
 
 class ColorClashScreen extends StatefulWidget {
-  const ColorClashScreen({super.key, required this.room, this.connection});
+  const ColorClashScreen({
+    super.key,
+    required this.room,
+    this.connection,
+    this.spectatorOnly = false,
+  });
   final Room room;
   final BoardGameConnection? connection;
+  final bool spectatorOnly;
   @override
   State<ColorClashScreen> createState() => _ColorClashScreenState();
 }
@@ -22,6 +31,7 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
   bool _declare = false;
   BoardGameConnection get c => _connection!;
   bool get _turn =>
+      !widget.spectatorOnly &&
       c.status == 'active' &&
       c.myIndex != null &&
       c.myIndex == c.state['turn'] &&
@@ -46,6 +56,7 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
     String action, [
     Map<String, dynamic> body = const {},
   ]) async {
+    if (widget.spectatorOnly) return;
     final ok = await c.act(action, body: body);
     if (!mounted) return;
     if (ok) {
@@ -124,7 +135,10 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
       builder: (context, _) {
         final lobby = c.session == null || c.status == 'lobby';
         final host =
-            c.isHost || widget.room.members.any((u) => u.isMe && u.isHost);
+            c.isHost ||
+            widget.room.members.any(
+              (u) => u.isMe && (u.isHost || u.isModerator),
+            );
         final hand = (c.state['hand'] as List? ?? [])
             .cast<Map<String, dynamic>>();
         final legal = c.state['legal'] as List? ?? [];
@@ -135,10 +149,12 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
         String playerName(int p) =>
             p < c.players.length ? c.players[p].name : '';
         return Scaffold(
-          backgroundColor: AppColors.bg,
+          backgroundColor: AppPalette.of(context).bg,
           appBar: AppBar(
             title: Text(l.cardsTitle),
             actions: [
+              if (!widget.spectatorOnly)
+                GameInviteButton(roomId: widget.room.id, game: 'cards'),
               IconButton(
                 icon: const Icon(Icons.info_outline),
                 tooltip: l.ludoRulesTitle,
@@ -175,9 +191,12 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                       widget.room.name,
                       textDirection: directionOf(widget.room.name),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(
+                        color: AppPalette.of(context).textSecondary,
+                      ),
                     ),
                     if (c.loading) const LinearProgressIndicator(),
+                    GameRewardNotice(session: c.session),
                     if (c.failed)
                       Card(
                         child: Padding(
@@ -205,12 +224,12 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                             width: 156,
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: AppColors.surface,
+                              color: AppPalette.of(context).surface,
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
                                 color: !lobby && turn == i
                                     ? AppColors.gold
-                                    : AppColors.line,
+                                    : AppPalette.of(context).line,
                                 width: 2,
                               ),
                             ),
@@ -234,9 +253,10 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                                       if (i < counts.length)
                                         Text(
                                           l.cardsCount(counts[i] as int),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12,
-                                            color: AppColors.textSecondary,
+                                            color: AppPalette.of(context)
+                                                .textSecondary,
                                           ),
                                         ),
                                     ],
@@ -267,7 +287,7 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 20),
-                      if (c.session == null && host)
+                      if (c.session == null && host && !widget.spectatorOnly)
                         FilledButton(
                           onPressed: c.busy || c.loading || c.failed
                               ? null
@@ -276,7 +296,8 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                         ),
                       if (c.session == null && !host)
                         Text(l.boardGameWaitHost, textAlign: TextAlign.center),
-                      if (c.status == 'lobby' &&
+                      if (!widget.spectatorOnly &&
+                          c.status == 'lobby' &&
                           c.myIndex == null &&
                           c.players.length < 4)
                         FilledButton(
@@ -287,7 +308,9 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                         ),
                       if (c.myIndex != null)
                         Text(l.boardGameJoined, textAlign: TextAlign.center),
-                      if (c.isHost && c.status == 'lobby')
+                      if (!widget.spectatorOnly &&
+                          c.isHost &&
+                          c.status == 'lobby')
                         FilledButton(
                           onPressed: c.busy || c.failed || c.players.length < 2
                               ? null
@@ -315,10 +338,12 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                           gradient: RadialGradient(
                             colors: [
                               AppColors.micActive.withValues(alpha: .35),
-                              AppColors.surface,
+                              AppPalette.of(context).surface,
                             ],
                           ),
-                          border: Border.all(color: AppColors.line),
+                          border: Border.all(
+                            color: AppPalette.of(context).line,
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -377,7 +402,7 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                             c.state['direction'] == 1
                                 ? Icons.rotate_right
                                 : Icons.rotate_left,
-                            color: AppColors.textSecondary,
+                            color: AppPalette.of(context).textSecondary,
                           ),
                         ],
                       ),
@@ -397,8 +422,8 @@ class _ColorClashScreenState extends State<ColorClashScreen> {
                         ),
                         Text(
                           l.cardsHint,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: AppPalette.of(context).textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -545,14 +570,14 @@ class ClashCard extends StatelessWidget {
           ? Icons.swap_horiz
           : null;
       return icon != null
-          ? Icon(icon, size: size, color: AppColors.textPrimary)
+          ? Icon(icon, size: size, color: AppPalette.of(context).textPrimary)
           : Text(
               symbol,
               textDirection: TextDirection.ltr,
               style: TextStyle(
                 fontSize: size,
                 fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary,
+                color: AppPalette.of(context).textPrimary,
               ),
             );
     }
@@ -568,13 +593,13 @@ class ClashCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [
             clashColor(color),
-            Color.lerp(clashColor(color), AppColors.bg, .35)!,
+            Color.lerp(clashColor(color), AppPalette.of(context).bg, .35)!,
           ],
         ),
         border: Border.all(
           color: highlight
               ? AppColors.gold
-              : AppColors.textPrimary.withValues(alpha: .5),
+              : AppPalette.of(context).textPrimary.withValues(alpha: .5),
           width: highlight ? 3 : 1,
         ),
         boxShadow: [
@@ -593,10 +618,11 @@ class ClashCard extends StatelessWidget {
               width: width * .7,
               height: height * .58,
               decoration: BoxDecoration(
-                color: AppColors.bg.withValues(alpha: .18),
+                color: AppPalette.of(context).bg.withValues(alpha: .18),
                 borderRadius: BorderRadius.circular(40),
                 border: Border.all(
-                  color: AppColors.textPrimary.withValues(alpha: .35),
+                  color: AppPalette.of(context).textPrimary
+                      .withValues(alpha: .35),
                 ),
               ),
               child: Center(child: glyph(width * .40)),
@@ -613,7 +639,7 @@ class ClashCard extends StatelessWidget {
                 _ => Icons.auto_awesome,
               },
               size: 16,
-              color: AppColors.textPrimary,
+              color: AppPalette.of(context).textPrimary,
             ),
           ),
         ],

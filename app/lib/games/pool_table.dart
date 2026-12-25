@@ -11,6 +11,8 @@ class PoolBall {
   bool pocketed = false;
   double roll = 0;
   double fall = 1;
+  double returnProgress = 1;
+  int? returnOrder;
 }
 
 class PoolAim {
@@ -49,7 +51,13 @@ class PoolTable {
   int pocketEvents = 0;
   PoolBall get cue => balls.first;
   bool get placing => scratch || (match && rules.ballInHand);
-  bool get animating => moving || balls.any((b) => b.pocketed && b.fall < 1);
+  bool get animating =>
+      moving ||
+      balls.any(
+        (b) =>
+            b.pocketed &&
+            (b.fall < 1 || (b.number != 0 && b.returnProgress < 1)),
+      );
   Set<int> get remaining => balls
       .where((b) => !b.pocketed && b.number != 0)
       .map((b) => b.number)
@@ -174,6 +182,11 @@ class PoolTable {
     for (final b in balls.where((b) => b.pocketed && b.fall < 1)) {
       b.fall = (b.fall + frame * 3.5).clamp(0.0, 1.0);
     }
+    for (final b in balls.where(
+      (b) => b.number != 0 && b.pocketed && b.fall >= 1,
+    )) {
+      b.returnProgress = (b.returnProgress + frame / 1.4).clamp(0.0, 1.0);
+    }
     if (!moving) return;
     _accumulator += frame;
     while (_accumulator + 1e-10 >= fixedStep && moving) {
@@ -194,6 +207,10 @@ class PoolTable {
       if (pocket >= 0) {
         b.pocketed = true;
         b.fall = 0;
+        b.returnProgress = 0;
+        b.returnOrder = balls
+            .where((other) => other.number != 0 && other.pocketed && other != b)
+            .length;
         b.velocity = Offset.zero;
         _pots.add(b.number);
         pocketEvents++;

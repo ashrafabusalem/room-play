@@ -1,15 +1,22 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+
+import '../../widgets/image_crop_screen.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/room_repository.dart';
+import '../../data/room_country.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../auth/auth_controller.dart';
 import '../auth/widgets/auth_field.dart';
+import '../rooms/country_picker.dart';
+import '../rooms/room_background_picker.dart';
+import '../rooms/room_seat_count_selector.dart';
+import '../rooms/room_type_selector.dart';
 
 class CreateRoomScreen extends StatefulWidget {
   const CreateRoomScreen({super.key});
@@ -24,12 +31,33 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
   final _description = TextEditingController();
   XFile? _image;
   XFile? _background;
+  RoomBackgroundChoice? _backgroundPreset;
   Uint8List? _imageBytes;
   Uint8List? _backgroundBytes;
   String _language = 'EN';
   String _tag = 'chatting';
+  int _seatCount = 10;
+  String _roomType = 'normal';
+  String? _countryCode;
+  List<RoomCountry> _countries = const [];
+  bool _countriesLoaded = false;
   bool _busy = false;
   String? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_countriesLoaded) return;
+    _countriesLoaded = true;
+    final auth = AuthScope.of(context);
+    _countryCode ??= auth.countryCode;
+    RoomRepository(auth.api, currentUserId: auth.publicId)
+        .countries()
+        .then((value) {
+          if (mounted) setState(() => _countries = value);
+        })
+        .catchError((Object _) {});
+  }
 
   @override
   void dispose() {
@@ -52,6 +80,9 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
             language: _language,
             tag: _tag,
             description: _description.text.trim(),
+            countryCode: _countryCode,
+            seatCount: _seatCount,
+            roomType: _roomType,
           );
       var completed = room;
       final repository = RoomRepository(auth.api, currentUserId: auth.publicId);
@@ -60,17 +91,18 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
           completed = await repository.uploadRoomImage(
             room.id,
             _imageBytes!,
-            _image!.name,
+            'room.png',
             'image',
           );
         } catch (_) {}
       }
-      if (_background != null && _backgroundBytes != null) {
+      if ((_background != null || _backgroundPreset != null) &&
+          _backgroundBytes != null) {
         try {
           completed = await repository.uploadRoomImage(
             room.id,
             _backgroundBytes!,
-            _background!.name,
+            _backgroundPreset?.filename ?? 'background.png',
             'background',
           );
         } catch (_) {}
@@ -133,6 +165,20 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                 decoration: InputDecoration(labelText: l10n.roomDescription),
               ),
               const SizedBox(height: 10),
+              RoomSeatCountSelector(
+                value: _seatCount,
+                roomType: _roomType,
+                onChanged: (value) => setState(() => _seatCount = value),
+              ),
+              const SizedBox(height: 16),
+              RoomTypeSelector(
+                value: _roomType,
+                onChanged: (value) => setState(() {
+                  _roomType = value;
+                  if (value == 'courtroom' && _seatCount < 6) _seatCount = 6;
+                }),
+              ),
+              const SizedBox(height: 16),
               if (_imageBytes != null || _backgroundBytes != null)
                 Row(
                   children: [
@@ -161,9 +207,18 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                         final file = await ImagePicker().pickImage(
                           source: ImageSource.gallery,
                           imageQuality: 88,
+                          maxWidth: 3000,
+                          maxHeight: 3000,
                         );
                         if (file != null && mounted) {
-                          final bytes = await file.readAsBytes();
+                          final source = await file.readAsBytes();
+                          if (!context.mounted) return;
+                          final bytes = await cropImage(
+                            context,
+                            source,
+                            aspectRatio: 1,
+                          );
+                          if (bytes == null) return;
                           if (mounted) {
                             setState(() {
                               _image = file;
@@ -184,23 +239,45 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () async {
-                        final file = await ImagePicker().pickImage(
-                          source: ImageSource.gallery,
-                          imageQuality: 88,
-                        );
-                        if (file != null && mounted) {
-                          final bytes = await file.readAsBytes();
+                        final choice = await showRoomBackgroundPicker(context);
+                        if (choice == null || !mounted) return;
+                        if (choice.isCustom) {
+                          final file = await ImagePicker().pickImage(
+                            source: ImageSource.gallery,
+                            imageQuality: 88,
+                            maxWidth: 3000,
+                            maxHeight: 3000,
+                          );
+                          if (file == null || !mounted) return;
+                          final source = await file.readAsBytes();
+                          if (!context.mounted) return;
+                          final bytes = await cropImage(
+                            context,
+                            source,
+                            aspectRatio: 16 / 9,
+                          );
+                          if (bytes == null) return;
                           if (mounted) {
                             setState(() {
                               _background = file;
+                              _backgroundPreset = null;
                               _backgroundBytes = bytes;
+                            });
+                          }
+                        } else {
+                          final data = await rootBundle.load(choice.assetPath!);
+                          if (mounted) {
+                            setState(() {
+                              _background = null;
+                              _backgroundPreset = choice;
+                              _backgroundBytes = data.buffer.asUint8List();
                             });
                           }
                         }
                       },
                       icon: const Icon(Icons.wallpaper_rounded),
                       label: Text(
-                        _background == null
+                        _background == null && _backgroundPreset == null
                             ? l10n.roomChooseBackground
                             : l10n.roomImageSelected,
                       ),
@@ -221,6 +298,44 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
                     setState(() => _language = value.first),
               ),
               const SizedBox(height: 22),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Text(
+                  _countries
+                          .where((c) => c.code == _countryCode)
+                          .firstOrNull
+                          ?.flag ??
+                      '🌐',
+                  style: const TextStyle(fontSize: 24),
+                ),
+                title: Text(
+                  _countries
+                          .where((c) => c.code == _countryCode)
+                          .firstOrNull
+                          ?.name(
+                            Localizations.localeOf(context).languageCode,
+                          ) ??
+                      l10n.roomsCountryOptional,
+                ),
+                trailing: const Icon(Icons.keyboard_arrow_down_rounded),
+                onTap: _countries.isEmpty
+                    ? null
+                    : () async {
+                        final selected = await showRoomCountryPicker(
+                          context,
+                          _countries,
+                        );
+                        if (mounted && selected != null) {
+                          setState(() => _countryCode = selected.code);
+                        }
+                      },
+              ),
+              if (_countryCode != null)
+                TextButton(
+                  onPressed: () => setState(() => _countryCode = null),
+                  child: Text(l10n.roomsClearCountry),
+                ),
+              const SizedBox(height: 8),
               _Label(l10n.createRoomTopic),
               const SizedBox(height: 8),
               Wrap(
@@ -273,16 +388,22 @@ class _ImagePreview extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: bytes == null
-              ? const ColoredBox(color: AppColors.surfaceHigh)
+              ? ColoredBox(color: AppPalette.of(context).surfaceHigh)
               : Image.memory(bytes!, fit: BoxFit.cover),
         ),
       ),
       const SizedBox(height: 4),
       Row(
         children: [
-          const Icon(Icons.check_circle_rounded, size: 15, color: AppColors.success),
+          const Icon(
+            Icons.check_circle_rounded,
+            size: 15,
+            color: AppColors.success,
+          ),
           const SizedBox(width: 4),
-          Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Expanded(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         ],
       ),
     ],
@@ -296,12 +417,12 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: const TextStyle(
+    style: TextStyle(
       fontFamily: kFontFamily,
       fontFamilyFallback: kFontFallback,
       fontSize: 12,
       fontWeight: FontWeight.w600,
-      color: AppColors.textSecondary,
+      color: AppPalette.of(context).textSecondary,
     ),
   );
 }

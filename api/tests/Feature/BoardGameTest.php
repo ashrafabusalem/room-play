@@ -61,7 +61,7 @@ class BoardGameTest extends TestCase
     {
         [$room, $users] = $this->room();
         $session = $this->lobby($room, $users[0], $game);
-        foreach ([1, 2] as $i) {
+        foreach (($game === 'pool' ? [1, 2, 3, 4] : [1, 2]) as $i) {
             $session = $this->command($users[$i], $session, 'join')->assertOk()->json('session');
         }
         $session = $this->command($users[0], $session, 'start')->assertOk()->assertJsonPath('session.is_player', false)->json('session');
@@ -74,7 +74,8 @@ class BoardGameTest extends TestCase
         [$room, $users, $session] = $this->active('pool');
         $this->assertSame((string) $users[1]->public_id, $session['players'][0]['id']);
         $this->assertNull($session['my_index']);
-        $this->assertSame([$users[1]->id, $users[2]->id], BoardGameSession::first()->players);
+        $this->assertSame([$users[1]->id, $users[2]->id, $users[3]->id, $users[4]->id], BoardGameSession::first()->players);
+        $this->assertSame(4, $session['state']['player_count']);
         $this->actingAs($users[0], 'sanctum')->postJson("/api/rooms/{$room->public_id}/board-games/pool")->assertOk()->assertJsonPath('session.id', $session['id']);
         $this->command($users[1], $session, 'finish')->assertForbidden();
         $done = $this->command($users[0], $session, 'finish')->assertOk()->assertJsonPath('session.status', 'finished')->json('session');
@@ -95,7 +96,10 @@ class BoardGameTest extends TestCase
         $session = $this->command($users[1], $session, 'join')->assertOk()->json('session');
         $this->command($users[1], $session, 'join')->assertConflict();
         $session = $this->command($users[2], $session, 'join')->assertOk()->json('session');
-        $this->command($users[3], $session, 'join')->assertConflict();
+        $this->command($users[0], $session, 'start')->assertUnprocessable();
+        $session = $this->command($users[3], $session, 'join')->assertOk()->json('session');
+        $session = $this->command($users[4], $session, 'join')->assertOk()->json('session');
+        $this->command($users[0], $session, 'join')->assertConflict();
         $this->command($users[1], $session, 'start')->assertForbidden();
         RoomMember::where('room_id', $room->id)->where('user_id', $users[2]->id)->delete();
         $this->command($users[0], $session, 'start')->assertConflict();
@@ -104,6 +108,28 @@ class BoardGameTest extends TestCase
         $this->actingAs($users[0], 'sanctum')->getJson($url)->assertConflict();
         $this->postJson($url)->assertConflict();
         $this->command($users[0], $session, 'finish')->assertConflict();
+    }
+
+    public function test_pool_singles_requires_two_players_and_preserves_selected_format(): void
+    {
+        [$room, $users] = $this->room();
+        $url = "/api/rooms/{$room->public_id}/board-games/pool";
+        $this->actingAs($users[0], 'sanctum')->postJson($url, ['player_count' => 3])->assertUnprocessable();
+        $session = $this->postJson($url, ['player_count' => 2])->assertCreated()
+            ->assertJsonPath('session.state.lobby_player_count', 2)->json('session');
+        $this->command($users[0], $session, 'start')->assertUnprocessable();
+        $session = $this->command($users[1], $session, 'join')->assertOk()->json('session');
+        $this->command($users[0], $session, 'start')->assertUnprocessable();
+        $session = $this->command($users[2], $session, 'join')->assertOk()->json('session');
+        $this->command($users[3], $session, 'join')->assertConflict();
+        $this->actingAs($users[0], 'sanctum')->postJson($url, ['player_count' => 4])->assertOk()
+            ->assertJsonPath('session.state.lobby_player_count', 2);
+        $session = $this->command($users[0], $session, 'start')->assertOk()
+            ->assertJsonPath('session.state.player_count', 2)->json('session');
+        $this->assertCount(2, $session['players']);
+        $shot = $this->command($users[1], $session, 'action', ['action' => 'shoot', 'angle' => 0, 'power' => 0])
+            ->assertOk()->json('session');
+        $this->assertSame(1, $shot['state']['player']);
     }
 
     public function test_pool_authoritative_shot_replay_and_duplicate_protection(): void
@@ -201,6 +227,30 @@ class BoardGameTest extends TestCase
         $this->assertSame(1, $pool->resolve($state, [8, 9], [8, 9], 9, false, 0, 2, 2)['winner']);
     }
 
+    public function test_pool_doubles_share_groups_rotate_teammates_and_win_as_a_team(): void
+    {
+        $pool = new PoolSimulation;
+        $state = $pool->initialState(4);
+        $this->assertSame(4, $state['player_count']);
+        $state['break_shot'] = false;
+        $state = $pool->resolve($state, range(1, 15), [1], 1, true, 0, null, null);
+        $this->assertSame('solids', $state['player_one_group']);
+        $this->assertSame(2, $state['player']); // Team 1's other player.
+        $state = $pool->resolve($state, range(1, 15), [], 1, true, 0, null, null);
+        $this->assertSame(3, $state['player']); // Team 2.
+        $state = $pool->resolve($state, range(1, 15), [9], 9, true, 0, null, null);
+        $this->assertSame(1, $state['player']); // Team 2's other player.
+        $state = $pool->resolve($state, range(1, 15), [], 1, true, 0, null, null);
+        $this->assertSame('wrongBall', $state['foul']);
+        $this->assertSame(2, $state['player']); // Ball in hand for Team 1.
+        $this->assertTrue($state['ball_in_hand']);
+
+        $state['player'] = 3;
+        $this->assertSame(1, $pool->resolve($state, [8], [8], 8, false, 0, 2, 2)['winner']);
+        $state['player'] = 2;
+        $this->assertSame(1, $pool->resolve($state, [8, 1], [8], 8, false, 0, 2, 2)['winner']);
+    }
+
     public function test_pool_physics_is_deterministic_and_outputs_finite_balls(): void
     {
         $pool = new PoolSimulation;
@@ -220,9 +270,11 @@ class BoardGameTest extends TestCase
         $state = $session['state'];
         $state['tokens'][0] = [56, 57, 57, 57];
         $state = (new LudoGame)->resolveRoll($state, 1);
-        BoardGameSession::first()->update(['state' => $state]);
+        BoardGameSession::first()->update(['state' => $state, 'started_at' => now()->subMinutes(2), 'played_user_ids' => [$users[2]->id]]);
         $done = $this->command($users[1], $session, 'action', ['action' => 'move', 'token' => 0])
             ->assertOk()->assertJsonPath('session.status', 'finished')->assertJsonPath('session.state.winner', 0)->json('session');
+        $this->assertSame(50, $done['reward']['gold']);
+        $this->assertDatabaseCount('game_rewards', 2);
         $this->command($users[1], $done, 'action', ['action' => 'roll'])->assertConflict();
         RoomMember::where('room_id', $room->id)->where('user_id', $users[1]->id)->delete();
         $this->command($users[1], $done, 'action', ['action' => 'roll'])->assertForbidden();

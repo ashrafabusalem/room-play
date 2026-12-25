@@ -1,8 +1,23 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:room_play/games/pool_table.dart';
 
 void main() {
+  test('pocketed object travels through return tube; cue stays out; reset clears it', () {
+    final table = PoolTable();
+    final ball = table.balls.firstWhere((b) => b.number == 1);
+    ball.position = const Offset(8, 8);
+    table.shoot(0, .1);
+    table.step(.01);
+    expect(ball.pocketed, isTrue);
+    expect(ball.returnProgress, lessThan(1));
+    for (var i = 0; i < 2000; i++) {
+      table.step(1 / 240);
+    }
+    expect(ball.returnProgress, 1);
+    expect(table.animating, isFalse);
+    table.reset();
+    expect(table.balls.any((b) => b.pocketed), isFalse);
+  });
   test(
     'break transfers motion and eventually settles without overlapping balls',
     () {

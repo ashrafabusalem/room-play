@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../data/ranking_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
@@ -115,7 +115,7 @@ class _RankingRow extends StatelessWidget {
       _ => '${entry.rank}',
     };
     return Material(
-      color: AppColors.surface,
+      color: AppPalette.of(context).surface,
       borderRadius: BorderRadius.circular(16),
       child: ListTile(
         onTap: entry.user.id.isEmpty

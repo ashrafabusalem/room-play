@@ -351,6 +351,39 @@ class PoolActionPainter extends CustomPainter {
           : b.position;
       drawBall(c, p, radius, b.number, b.roll);
     }
+    // Transparent return tube below the cloth, outside the aiming area.
+    final pipe = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(12, 519, 976, 28),
+      const Radius.circular(14),
+    );
+    c.drawRRect(pipe, Paint()..color = AppColors.bg);
+    c.drawRRect(
+      pipe,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = AppColors.textTertiary,
+    );
+    final returned =
+        table.balls.where((b) => b.number != 0 && b.pocketed).toList()..sort(
+          (a, b) =>
+              (a.returnOrder ?? a.number).compareTo(b.returnOrder ?? b.number),
+        );
+    for (var i = 0; i < returned.length; i++) {
+      final b = returned[i];
+      if (b.fall < 1) continue;
+      final x =
+          28 +
+          (958 - i * 25 - 28) * Curves.easeOutCubic.transform(b.returnProgress);
+      drawBall(c, Offset(x, 533), 10, b.number, b.returnProgress * 24);
+    }
+    c.drawLine(
+      const Offset(27, 522),
+      const Offset(973, 522),
+      Paint()
+        ..color = AppColors.textPrimary.withValues(alpha: .35)
+        ..strokeWidth = 2,
+    );
     if (table.placing) {
       c.drawCircle(
         table.cue.position,

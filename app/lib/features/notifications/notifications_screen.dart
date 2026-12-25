@@ -11,6 +11,12 @@ import '../messages/conversation_screen.dart';
 import '../profile/public_profile_screen.dart';
 import '../profile/social_hub_screen.dart';
 import '../rooms/room_screen.dart';
+import '../rooms/room_membership_invitation_dialog.dart';
+import '../games/room_pool_screen.dart';
+import '../games/ludo_screen.dart';
+import '../games/color_clash_screen.dart';
+import '../games/spy_game_screen.dart';
+import '../games/truth_or_dare_screen.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -61,8 +67,79 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final actor = item.actor;
     Widget? destination;
     switch (item.type) {
+      case 'room_membership_invited':
+        try {
+          final auth = AuthScope.of(context);
+          final invitations = await RoomRepository(
+            auth.api,
+            currentUserId: auth.publicId,
+          ).membershipInvitations();
+          final invitation = invitations
+              .where(
+                (value) => value.roomId == item.data['room_id']?.toString(),
+              )
+              .firstOrNull;
+          if (mounted && invitation != null) {
+            await showRoomMembershipInvitation(context, invitation);
+          }
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppLocalizations.of(context).errorNetwork),
+              ),
+            );
+          }
+        }
+        return;
+      case 'game_invitation':
+        try {
+          final expiry = DateTime.tryParse(
+            item.data['expires_at']?.toString() ?? '',
+          );
+          if (expiry == null || DateTime.now().isAfter(expiry)) {
+            throw StateError('Expired');
+          }
+          final game = item.data['game']?.toString();
+          if (!{
+            'pool',
+            'ludo',
+            'cards',
+            'spy',
+            'truth_or_dare',
+          }.contains(game)) {
+            throw StateError('Unknown game');
+          }
+          final auth = AuthScope.of(context);
+          final room = await RoomRepository(
+            auth.api,
+            currentUserId: auth.publicId,
+          ).join(item.data['room_id'].toString());
+          destination = switch (game) {
+            'pool' => RoomPoolScreen(room: room),
+            'ludo' => LudoScreen(room: room),
+            'cards' => ColorClashScreen(room: room),
+            'spy' => SpyGameScreen(room: room),
+            _ => TruthOrDareScreen(room: room),
+          };
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context).gameInvitationExpired,
+                ),
+              ),
+            );
+          }
+        }
       case 'new_follower':
       case 'friend_accepted':
+      case 'relationship_request':
+      case 'relationship_change':
+      case 'relationship_accept':
+      case 'relationship_decline':
+      case 'relationship_end':
         if (actor != null) destination = PublicProfileScreen(userId: actor.id);
       case 'friend_request':
       case 'room_invitation':
@@ -81,9 +158,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           );
         }
+      case 'group_message':
+      case 'group_added':
+        final id = item.data['conversation_id']?.toString();
+        if (id != null) {
+          destination = ConversationScreen(
+            conversation: Conversation(
+              id: id,
+              isGroup: true,
+              name: item.data['group_name']?.toString() ?? '',
+              preview: item.data['preview']?.toString() ?? '',
+              time: '',
+            ),
+          );
+        }
       case 'gift_received':
       case 'room_mention':
       case 'room_message':
+      case 'room_favorited':
+      case 'room_membership_requested':
+      case 'room_membership_accepted':
+      case 'room_membership_declined':
         final roomId = item.data['room_id']?.toString();
         if (roomId != null) {
           try {
@@ -170,7 +265,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       'new_follower' => l10n.notificationNewFollower(name),
       'friend_request' => l10n.notificationFriendRequest(name),
       'friend_accepted' => l10n.notificationFriendAccepted(name),
+      'relationship_request' => l10n.notificationRelationshipRequest(name),
+      'relationship_change' => l10n.notificationRelationshipChange(name),
+      'relationship_accept' => l10n.notificationRelationshipAccepted(name),
+      'relationship_decline' => l10n.notificationRelationshipDeclined(name),
+      'relationship_end' => l10n.notificationRelationshipEnded(name),
       'room_invitation' => l10n.notificationRoomInvitation(name),
+      'game_invitation' => l10n.gameInvitation(name),
       'direct_message' => l10n.notificationDirectMessage(name),
       'gift_received' => l10n.notificationGiftReceived(name),
       'room_mention' => l10n.notificationRoomMention(
@@ -181,6 +282,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         name,
         item.data['room_name']?.toString() ?? '',
       ),
+      'room_favorited' => l10n.notificationRoomFavorited(name),
+      'room_membership_invited' => l10n.roomMembershipInviteBody(
+        name,
+        item.data['room_name']?.toString() ?? '',
+      ),
+      'room_membership_requested' => l10n.roomActivityMembershipRequested(
+        name,
+        item.data['room_name']?.toString() ?? '',
+      ),
+      'room_membership_accepted' => l10n.roomActivityMembershipAccepted(
+        item.data['member_name']?.toString() ?? name,
+        item.data['room_name']?.toString() ?? '',
+      ),
+      'room_membership_declined' => l10n.roomMembershipDeclined(
+        name,
+        item.data['room_name']?.toString() ?? '',
+      ),
+      'group_added' => '$name ${l10n.groupAddedNotification}',
+      'group_message' => '$name ${l10n.groupMessageNotification}',
       _ => l10n.notificationsTitle,
     };
   }
@@ -189,8 +309,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     AppLocalizations l10n,
     InboxNotification item,
   ) => switch (item.type) {
-    'room_invitation' => item.data['room_name']?.toString(),
-    'direct_message' => item.data['preview']?.toString(),
+    'room_invitation' ||
+    'game_invitation' => item.data['room_name']?.toString(),
+    'direct_message' || 'group_message' => item.data['preview']?.toString(),
+    'group_added' => item.data['group_name']?.toString(),
     'gift_received' =>
       '${item.data['emoji'] ?? '🎁'} ${Localizations.localeOf(context).languageCode == 'ar' ? item.data['gift_name_ar'] : item.data['gift_name_en']}',
     'room_mention' || 'room_message' => item.data['preview']?.toString(),

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class RoomSeat extends Model
 {
     protected $guarded = [];
-    protected function casts(): array { return ['is_locked' => 'boolean', 'mic_muted' => 'boolean']; }
+    protected function casts(): array { return ['is_locked' => 'boolean', 'mic_muted' => 'boolean', 'mic_locked' => 'boolean']; }
     public function room(): BelongsTo { return $this->belongsTo(Room::class); }
     public function user(): BelongsTo { return $this->belongsTo(User::class)->withTrashed(); }
 }

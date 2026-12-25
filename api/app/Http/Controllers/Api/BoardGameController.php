@@ -33,8 +33,11 @@ class BoardGameController extends Controller
     public function store(Request $request, Room $room, string $game): JsonResponse
     {
         $this->game($game);
+        $playerCount = $game === 'pool'
+            ? (int) ($request->validate(['player_count' => ['sometimes', 'integer', Rule::in([2, 4])]])['player_count'] ?? 4)
+            : null;
 
-        return DB::transaction(function () use ($request, $room, $game) {
+        return DB::transaction(function () use ($request, $room, $game, $playerCount) {
             // All session writers acquire ROOM then SESSION, in this order.
             $room = Room::whereKey($room->id)->lockForUpdate()->firstOrFail();
             $this->member($request, $room);
@@ -43,8 +46,12 @@ class BoardGameController extends Controller
             if ($previous && $previous->status !== 'finished') {
                 return response()->json(['session' => $this->payload($request, $room, $previous)]);
             }
+            $state = $this->initial($game, 0);
+            if ($game === 'pool') {
+                $state['lobby_player_count'] = $playerCount;
+            }
             $session = BoardGameSession::create(['room_id' => $room->id, 'host_user_id' => $room->host_user_id,
-                'game' => $game, 'players' => [], 'state' => $this->initial($game, 0)]);
+                'game' => $game, 'players' => [], 'state' => $state]);
 
             return response()->json(['session' => $this->payload($request, $room, $session)], 201);
         });
@@ -56,7 +63,8 @@ class BoardGameController extends Controller
             abort_unless($session->status === 'lobby', 409);
             $players = $session->players;
             abort_if(in_array($request->user()->id, $players, true), 409);
-            abort_if(count($players) >= ($session->game === 'pool' ? 2 : 4), 409);
+            $capacity = $session->game === 'pool' ? ($session->state['lobby_player_count'] ?? 4) : 4;
+            abort_if(count($players) >= $capacity, 409);
             $players[] = $request->user()->id;
             $session->players = $players;
         });
@@ -68,11 +76,15 @@ class BoardGameController extends Controller
             $this->host($request, $room);
             abort_unless($session->status === 'lobby', 409);
             $count = count($session->players);
-            abort_unless($count >= 2 && $count <= ($session->game === 'pool' ? 2 : 4), 422);
+            $required = $session->game === 'pool' ? ($session->state['lobby_player_count'] ?? 4) : null;
+            abort_unless($session->game === 'pool' ? $count === $required : ($count >= 2 && $count <= 4), 422);
             $members = RoomMember::where('room_id', $room->id)->whereIn('user_id', $session->players)->lockForUpdate()->get();
             abort_unless($members->count() === $count && User::whereIn('id', $session->players)->count() === $count, 409);
             $session->state = $this->initial($session->game, $count);
             $session->status = 'active';
+            $session->started_at = now();
+            $session->played_user_ids = [];
+            $session->reward_policy = app(\App\Services\GameRewards::class)->policy();
         });
     }
 
@@ -115,6 +127,7 @@ class BoardGameController extends Controller
                 }
             }
             $session->state = $state;
+            $session->played_user_ids = array_values(array_unique([...($session->played_user_ids ?? []), $request->user()->id]));
             if ($state['winner'] !== null) {
                 $session->status = 'finished';
             }
@@ -139,6 +152,7 @@ class BoardGameController extends Controller
             $data = $request->validate(['version' => 'required|integer|min:0']);
             abort_unless((int) $data['version'] === $session->version, 409);
             $change($session, $room);
+            app(\App\Services\GameRewards::class)->settle($session);
             $session->version++;
             $session->save();
 
@@ -152,8 +166,10 @@ class BoardGameController extends Controller
         $index = array_search($request->user()->id, $session->players, true);
 
         return ['id' => $session->public_id, 'status' => $session->status, 'version' => $session->version,
+            'reward' => $session->reward_result[(string)$request->user()->id] ?? null,
+            'reward_policy' => $session->reward_policy,
             'players' => array_map(fn ($id) => ['id' => (string) $users[$id]->public_id, 'name' => $users[$id]->name, 'avatar_url' => $users[$id]->avatarUrl()], $session->players),
-            'state' => $session->game === 'cards' ? (new ColorClashGame)->visible($session->state, $index === false ? null : $index) : $session->state, 'is_host' => $room->host_user_id === $request->user()->id,
+            'state' => $session->game === 'cards' ? (new ColorClashGame)->visible($session->state, $index === false ? null : $index) : $session->state, 'is_host' => \App\Services\RoomPermissions::manageGames($room, $request->user()),
             'is_player' => $index !== false, 'my_index' => $index === false ? null : $index];
     }
 
@@ -165,7 +181,7 @@ class BoardGameController extends Controller
 
     private function host(Request $request, Room $room): void
     {
-        abort_unless($room->host_user_id === $request->user()->id, 403);
+        abort_unless(\App\Services\RoomPermissions::manageGames($room, $request->user()), 403);
     }
 
     private function game(string $game): void
@@ -176,7 +192,7 @@ class BoardGameController extends Controller
     private function initial(string $game, int $players): array
     {
         return match ($game) {
-            'pool' => (new PoolSimulation)->initialState(),
+            'pool' => (new PoolSimulation)->initialState($players === 4 ? 4 : 2),
             'cards' => (new ColorClashGame)->initialState($players),
             default => (new LudoGame)->initialState($players),
         };

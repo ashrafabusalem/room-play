@@ -31,18 +31,25 @@ class DirectMessageRepository {
     return Conversation.fromJson(json['conversation'] as Map<String, dynamic>);
   }
 
-  Future<List<ChatMessage>> messages(String id) async {
-    final json = await _api.get('/conversations/$id');
+  Future<List<ChatMessage>> messages(String id, {bool isGroup = false}) async {
+    final json = await _api.get(
+      '/${isGroup ? 'group-conversations' : 'conversations'}/$id',
+    );
     return (json['messages'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
         .map((m) => ChatMessage.fromJson(m, currentUserId: currentUserId))
         .toList();
   }
 
-  Future<ChatMessage> send(String id, String text) async {
+  Future<ChatMessage> send(
+    String id,
+    String text, {
+    bool isGroup = false,
+    String? requestId,
+  }) async {
     final json = await _api.post(
-      '/conversations/$id/messages',
-      body: {'text': text},
+      '/${isGroup ? 'group-conversations' : 'conversations'}/$id/messages',
+      body: {'text': text, if (isGroup) 'client_id': requestId},
     );
     return ChatMessage.fromJson(
       json['message'] as Map<String, dynamic>,

@@ -54,6 +54,8 @@ void main() {
       'language': 'AR',
       'tag': 'music',
       'description': '',
+      'seat_count': 10,
+      'room_type': 'normal',
     });
     expect(room.id, '123456');
     expect(room.seats.single.user, isNull);

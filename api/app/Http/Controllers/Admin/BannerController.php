@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AdminAudit;
 use App\Models\Banner;
+use App\Support\HomeArtwork;
+use Illuminate\Support\Str;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -27,6 +29,7 @@ class BannerController extends Controller
     {
         $data = $this->validated($request);
         if ($request->hasFile('image')) $data['image_path'] = $request->file('image')->store('banners', 'public');
+        elseif ($request->filled('artwork')) $data['image_path'] = $this->copyArtwork($request->string('artwork')->toString());
         $banner = Banner::create($data);
         $this->audit($request, 'banner.created', $banner);
         return redirect()->route('admin.banners.edit', $banner)->with('success', 'Banner created.');
@@ -44,6 +47,9 @@ class BannerController extends Controller
             $newPath = $request->file('image')->store('banners', 'public');
             if ($banner->image_path) Storage::disk('public')->delete($banner->image_path);
             $data['image_path'] = $newPath;
+        }
+        elseif ($request->filled('artwork')) {
+            $data['image_path'] = $this->copyArtwork($request->string('artwork')->toString());
         }
         $banner->update($data);
         $this->audit($request, 'banner.updated', $banner);
@@ -65,14 +71,27 @@ class BannerController extends Controller
             'subtitle_en' => ['nullable', 'string', 'max:300'], 'subtitle_ar' => ['nullable', 'string', 'max:300'],
             'cta_en' => ['nullable', 'string', 'max:40'], 'cta_ar' => ['nullable', 'string', 'max:40'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'artwork' => ['nullable', Rule::in(array_keys(HomeArtwork::LABELS))],
             'action_type' => ['required', Rule::in(['none', 'games', 'rooms', 'offers', 'url'])],
+            'placement' => ['sometimes', Rule::in(['home', 'rooms'])],
             'action_value' => ['nullable', 'string', 'max:500'],
             'sort_order' => ['required', 'integer', 'min:0', 'max:9999'],
             'starts_at' => ['nullable', 'date'], 'ends_at' => ['nullable', 'date', 'after:starts_at'],
         ]);
         $data['is_active'] = $request->boolean('is_active');
-        unset($data['image']);
+        unset($data['image'], $data['artwork']);
         return $data;
+    }
+
+    private function copyArtwork(string $key): string
+    {
+        // Each banner owns its copy: deleting one never removes shared artwork.
+        $path = 'banners/'.Str::uuid().'.png';
+        $bytes = file_get_contents(public_path(HomeArtwork::path($key)));
+        if ($bytes === false || !Storage::disk('public')->put($path, $bytes)) {
+            throw new \RuntimeException('Could not save artwork');
+        }
+        return $path;
     }
 
     private function audit(Request $request, string $action, Banner $banner): void

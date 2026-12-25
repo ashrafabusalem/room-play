@@ -10,6 +10,131 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get roomLeaveFailed =>
+      'تعذر تأكيد مغادرة الغرفة. تحقق من اتصالك وحاول مجددًا.';
+
+  @override
+  String get momentsTitle => 'لحظات';
+
+  @override
+  String get roomChatExpand => 'توسيع الدردشة';
+
+  @override
+  String get roomChatCollapse => 'تصغير الدردشة';
+
+  @override
+  String get momentsExplore => 'استكشف';
+
+  @override
+  String get momentsFollowing => 'أتابعهم';
+
+  @override
+  String get momentsNew => 'شارك لحظة';
+
+  @override
+  String get momentsCaption => 'ماذا يحدث معك؟';
+
+  @override
+  String get momentsPublish => 'نشر';
+
+  @override
+  String get momentsAddPhoto => 'إضافة صورة';
+
+  @override
+  String get momentsRemovePhoto => 'إزالة الصورة';
+
+  @override
+  String get momentsClosePhoto => 'إغلاق الصورة';
+
+  @override
+  String get momentsPhotoHint =>
+      'حتى ٤ صور · JPG أو PNG أو WebP · ٢٤ ميجابايت للصورة · حتى 6000 × 6000 بكسل';
+
+  @override
+  String get momentsEmpty => 'لا توجد لحظات بعد. كن أول من يشارك!';
+
+  @override
+  String get momentsFollowingEmpty =>
+      'تابع الأشخاص من ملفاتهم الشخصية لرؤية لحظاتهم هنا.';
+
+  @override
+  String get momentsError => 'تعذر إكمال العملية. تحقق من اتصالك وحاول مجددًا.';
+
+  @override
+  String get momentsMore => 'تحميل المزيد';
+
+  @override
+  String get momentsComments => 'التعليقات';
+
+  @override
+  String get momentsCommentHint => 'اكتب تعليقًا…';
+
+  @override
+  String get momentsReply => 'رد';
+
+  @override
+  String get momentsCancelReply => 'إلغاء الرد';
+
+  @override
+  String momentsReplyTo(String name) {
+    return 'الرد على $name';
+  }
+
+  @override
+  String get momentsSend => 'إرسال';
+
+  @override
+  String get momentsNoComments => 'كن أول من يعلق.';
+
+  @override
+  String get momentsDelete => 'حذف';
+
+  @override
+  String get momentsEdit => 'تعديل المنشور';
+
+  @override
+  String get momentsSave => 'حفظ التغييرات';
+
+  @override
+  String get momentsEditHint => 'عدّل نص المنشور. ستبقى الصور كما هي.';
+
+  @override
+  String get momentsDeleteConfirm => 'هل تريد حذف هذا المحتوى؟';
+
+  @override
+  String get momentsReport => 'الإبلاغ عن منشور أو تعليق';
+
+  @override
+  String get momentsReportHint =>
+      'أخبرنا بما حدث. عند الإبلاغ عن تعليق، اذكر اسم صاحبه.';
+
+  @override
+  String get momentsReportSent => 'تم إرسال البلاغ للمراجعة.';
+
+  @override
+  String get momentsPhotoError =>
+      'اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 24 ميجابايت وأبعاد 6000 × 6000 بكسل.';
+
+  @override
+  String get momentsLike => 'إعجاب';
+
+  @override
+  String get momentsUnlike => 'إلغاء الإعجاب';
+
+  @override
+  String get momentsOptions => 'المزيد من الخيارات';
+
+  @override
+  String get momentsDiscard => 'تجاهل هذه المسودة؟';
+
+  @override
+  String get momentsKeep => 'متابعة التعديل';
+
+  @override
+  String get momentsPublic =>
+      'المنشورات عامة ومتاحة للمجتمع. لا تشارك معلومات خاصة.';
+
+  @override
   String get catalogSeatsHint =>
       'تحتاج هذه اللعبة للاعبين جالسين. ادخل الغرفة واختر مقعداً ثم اضغط لعبة.';
 
@@ -311,13 +436,43 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get poolRoomLobbyHint =>
-      'ينضم عضوان للعب ويبدأ المضيف المباراة، ويمكن للبقية المشاهدة.';
+      'ينضم أربعة لاعبين لمباراة ٢ ضد ٢. المقعدان ١ و٣ للفريق الأول، و٢ و٤ للفريق الثاني. يبدأ المضيف بعد اكتمال اللاعبين.';
+
+  @override
+  String get poolRoomSinglesHint =>
+      'ينضم لاعبان لمباراة ١ ضد ١. يبدأ المضيف بعد استعدادهما.';
+
+  @override
+  String get poolChooseFormat => 'اختر نظام المباراة';
+
+  @override
+  String get poolSinglesMatch => '١ ضد ١ · مباراة الغرفة';
+
+  @override
+  String get poolChangeFormat => 'تغيير نظام المباراة';
+
+  @override
+  String get poolChangeFormatConfirm =>
+      'سيتم إغلاق غرفة الانتظار الحالية وسيحتاج اللاعبون إلى الانضمام مجدداً. هل تريد المتابعة؟';
 
   @override
   String get poolTitle => 'بلياردو 8';
 
   @override
   String get poolLocalMatch => 'لاعبان · هاتف واحد';
+
+  @override
+  String get poolDoublesMatch => '٢ ضد ٢ · مباراة الغرفة';
+
+  @override
+  String poolTeam(int number) {
+    return 'الفريق $number';
+  }
+
+  @override
+  String poolTeamWinner(int number) {
+    return 'فاز الفريق $number!';
+  }
 
   @override
   String poolPlayer(int number) {
@@ -391,6 +546,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get poolRulesHelp =>
       'المس الطاولة للتصويب، واستخدم التصويب الدقيق للتعديلات الصغيرة. اسحب شريط القوة لأسفل وأفلت للضرب. في كرة الدوران، الأعلى يدفع البيضاء للأمام والأسفل يسحبها للخلف والجانبان يضيفان دوراناً جانبياً.\n\nقواعد اللعب الثنائي المبسطة: تبقى الطاولة مفتوحة بعد الافتتاح. أول كرة ملونة تدخل بشكل قانوني تحدد مجموعة كل لاعب. يستمر دورك إذا أدخلت كرة من مجموعتك دون خطأ. دخول البيضاء أو اصطدامها بالمجموعة الخطأ أولاً أو عدم لمس الحافة بعد الاصطدام يعطي الخصم حرية وضع البيضاء. الافتتاح يحتاج إدخال كرة أو وصول أربع كرات ملونة للحواف.\n\nأدخل مجموعتك كاملة قبل محاولة الكرة 8 وحدد جيبها باللمس قبل الضرب. إدخالها مبكراً أو في جيب آخر أو مع خطأ يخسرك الجولة. تعاد الكرة 8 إلى الطاولة إذا دخلت في الافتتاح. تحديد الجيب مطلوب للكرة 8 فقط في هذا الوضع المبسط.\n\nالتدريب: أدخل جميع الكرات الملونة قبل الكرة 8 دون أدوار أو مجموعات.';
+
+  @override
+  String get poolDoublesRulesHelp =>
+      'يلعب أربعة أشخاص في فريقين: المقعدان ١ و٣ ضد المقعدين ٢ و٤. يتشارك زميلا الفريق مجموعة الكرات نفسها، ويتبادلان الضربات عندما يستمر دور فريقهما. عند عدم إدخال كرة صحيحة أو ارتكاب خطأ ينتقل الدور إلى الفريق الآخر.\n\nتبقى الطاولة مفتوحة بعد ضربة الافتتاح، وأول كرة ملونة تدخل بشكل قانوني تحدد مجموعة كل فريق. دخول البيضاء أو الاصطدام أولاً بكرة من المجموعة الخطأ أو عدم لمس الحافة بعد الاصطدام يمنح الفريق الآخر حرية وضع البيضاء. يجب إدخال كرات فريقك قبل الكرة ٨ وتحديد جيبها باللمس. إدخالها مبكراً أو في جيب آخر أو مع خطأ يعني خسارة الفريق.\n\nالمس الطاولة للتصويب، ثم اسحب شريط القوة لأسفل وأفلته للضرب. استخدم التصويب الدقيق ودوران الكرة البيضاء للتحكم أكثر.';
 
   @override
   String get favoriteRooms => 'الغرف المفضلة';
@@ -548,6 +707,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sectionRecommendedRooms => 'غرف مقترحة';
 
   @override
+  String get homeRoomsLoading => 'جارٍ تحميل الغرف…';
+
+  @override
+  String get homeRoomsUnavailable =>
+      'تعذّر تحميل الغرف. تحقق من اتصالك وحاول مجددًا.';
+
+  @override
+  String get homeRoomsRetry => 'حاول مجددًا';
+
+  @override
+  String get homeRoomsEmpty => 'لا توجد غرف نشطة الآن.';
+
+  @override
   String get sectionQuickStart => 'بدء سريع';
 
   @override
@@ -564,6 +736,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get searchHint => 'ابحث عن أشخاص أو غرف أو أرقام تعريف';
+
+  @override
+  String get searchPrompt =>
+      'ابحث عن شخص باسمه أو معرّفه، أو عن غرفة باسمها أو رقمها.';
+
+  @override
+  String get searchRoomHint => 'اسم الغرفة أو رقمها';
+
+  @override
+  String get searchRoomPrompt =>
+      'ابحث باسم الغرفة أو رقمها المكوّن من 6 أرقام، أو اختر غرفة مقترحة أدناه.';
+
+  @override
+  String get searchRoomSuggestions => 'غرف مقترحة';
+
+  @override
+  String get searchRoomNoSuggestions =>
+      'لا توجد غرف مقترحة الآن. جرّب البحث باسم غرفة أو رقمها.';
+
+  @override
+  String get searchRoomEmpty =>
+      'لم نجد غرفًا مطابقة. جرّب اسمًا أو رقم غرفة آخر.';
+
+  @override
+  String get searchClear => 'مسح البحث';
 
   @override
   String get searchPeople => 'الأشخاص';
@@ -596,23 +793,73 @@ class AppLocalizationsAr extends AppLocalizations {
   String get bannerPlayGamesTitle => 'العب الألعاب\nكوّن صداقات';
 
   @override
-  String get bannerPlayGamesSubtitle => 'ملايين اللاعبين\nبانتظارك!';
+  String get bannerPlayGamesSubtitle => 'اختر لعبة وانضم لغرفة.\nالعبوا معاً.';
 
   @override
   String get bannerPlayGamesCta => 'ابدأ الآن';
 
   @override
-  String get bannerTournamentTitle => 'بطولة\nنهاية الأسبوع';
+  String get gameInvite => 'دعوة للعبة';
+
+  @override
+  String get gameInviteHint =>
+      'ادعُ أصدقاءك أو أعضاء الغرفة للانضمام، أو للمشاهدة إذا بدأت المباراة.';
+
+  @override
+  String get gameInviteEmpty => 'لا يوجد أصدقاء أو أعضاء آخرون لدعوتهم بعد.';
+
+  @override
+  String get gameInviteFailed => 'تعذر إرسال الدعوة. حاول مجدداً.';
+
+  @override
+  String gameInvitation(String name) {
+    return 'دعاك $name إلى لعبة';
+  }
+
+  @override
+  String get gameInvitationExpired =>
+      'انتهت صلاحية الدعوة أو الغرفة غير متاحة.';
+
+  @override
+  String gameRewardEarned(int gold) {
+    return 'ربحت $gold ذهب';
+  }
+
+  @override
+  String get gameRewardNotEligible =>
+      'لم تُمنح مكافأة: لم تتحقق شروط المشاركة أو مدة المباراة أو الحد اليومي.';
+
+  @override
+  String get gameRewardHistory => 'مكافأة إكمال المباراة';
+
+  @override
+  String get homeLinkError => 'تعذر فتح هذا الرابط.';
+
+  @override
+  String get homeOffersTitle => 'الفعاليات والعروض';
+
+  @override
+  String get homeOffersEmpty =>
+      'لا توجد فعاليات أو عروض نشطة حالياً. عد قريباً.';
+
+  @override
+  String get homeOffersError => 'تعذر تحميل العروض. حاول مجدداً.';
+
+  @override
+  String get homeOpenOffer => 'عرض التفاصيل';
+
+  @override
+  String get bannerTournamentTitle => 'العب مع\nأصدقائك';
 
   @override
   String get bannerTournamentSubtitle =>
-      'اربح الذهب في لودو ويونو\nطوال عطلة الأسبوع.';
+      'اكتشف الجاسوس والصراحة أو الجرأة\nداخل غرفتك.';
 
   @override
-  String get bannerTournamentCta => 'انضم';
+  String get bannerTournamentCta => 'ألعاب جماعية';
 
   @override
-  String get bannerHostTitle => 'استضف غرفة\nواربح المكافآت';
+  String get bannerHostTitle => 'غرفتك.\nأصدقاؤك.';
 
   @override
   String get bannerHostSubtitle => 'افتح غرفة صوتية\nووسّع جمهورك.';
@@ -630,6 +877,125 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get roomFollow => 'متابعة';
+
+  @override
+  String get roomLike => 'إعجاب بالغرفة';
+
+  @override
+  String get roomUnlike => 'إلغاء الإعجاب بالغرفة';
+
+  @override
+  String get roomMuteMember => 'كتم الميكروفون';
+
+  @override
+  String get roomManageMembers => 'إدارة الأعضاء';
+
+  @override
+  String get roomMembers => 'الأعضاء';
+
+  @override
+  String get roomJoined => 'منضم';
+
+  @override
+  String get roomKeepGroup => 'احتفظ';
+
+  @override
+  String get roomKeepGroupBody => 'أبقِ الغرفة مفتوحة في فقاعة عائمة.';
+
+  @override
+  String roomReturnToRoom(String roomName) {
+    return 'العودة إلى $roomName';
+  }
+
+  @override
+  String get roomMusicTitle => 'موسيقى الغرفة';
+
+  @override
+  String get roomMusicShort => 'موسيقى';
+
+  @override
+  String get roomMusicLibrary => 'مكتبة الموسيقى';
+
+  @override
+  String get roomMusicYouTube => 'رابط يوتيوب';
+
+  @override
+  String get roomMusicLinkHint => 'ألصق رابط فيديو من يوتيوب';
+
+  @override
+  String get roomMusicStart => 'تشغيل للغرفة';
+
+  @override
+  String get roomMusicOwnerOnly =>
+      'يمكن لمالك الغرفة والمشرفين اختيار الموسيقى والتحكم بها.';
+
+  @override
+  String get roomMusicNoTracks =>
+      'لا توجد مقاطع معتمدة بعد. أضفها من لوحة الإدارة.';
+
+  @override
+  String get roomMusicTapPlay =>
+      'إذا لم يبدأ التشغيل تلقائياً، اضغط تشغيل داخل الفيديو الظاهر.';
+
+  @override
+  String get roomMusicMovePlayer => 'اسحب الفيديو';
+
+  @override
+  String get roomMusicClosePlayer => 'إغلاق الفيديو وإيقاف الصوت هنا';
+
+  @override
+  String get roomMusicReopenPlayer => 'إظهار فيديو الغرفة مجدداً';
+
+  @override
+  String get roomMusicPause => 'إيقاف مؤقت';
+
+  @override
+  String get roomMusicPrevious => 'المقطع السابق';
+
+  @override
+  String get roomMusicNext => 'المقطع التالي';
+
+  @override
+  String get roomMusicResume => 'متابعة';
+
+  @override
+  String get roomMusicStop => 'إيقاف';
+
+  @override
+  String get roomMusicNotPlaying => 'لا توجد موسيقى قيد التشغيل';
+
+  @override
+  String get roomMusicInvalidLink => 'أدخل رابط فيديو يوتيوب صالحاً.';
+
+  @override
+  String get roomMusicUnavailable => 'تعذّر تحديث موسيقى الغرفة. حاول مجدداً.';
+
+  @override
+  String get roomMusicNowPlaying => 'قيد التشغيل الآن';
+
+  @override
+  String get roomMusicRightsNotice =>
+      'يبقى فيديو يوتيوب ظاهراً أثناء التشغيل. يمكن تشغيل مقاطع المكتبة المعتمدة كصوت.';
+
+  @override
+  String get roomLeaveGroup => 'مغادرة المجموعة';
+
+  @override
+  String get roomLeaveGroupBody =>
+      'أزل عضويتك وغادر الغرفة. لن تظهر المجموعة في غرفي.';
+
+  @override
+  String get roomLeaveRoomKeepMembership =>
+      'غادر الغرفة فقط؛ ستبقى عضويتك في المجموعة.';
+
+  @override
+  String get roomMakeGroupMember => 'تعيين كعضو في المجموعة';
+
+  @override
+  String get roomGroupMemberAdded => 'تمت إضافته كعضو في المجموعة';
+
+  @override
+  String get profileSettingsTitle => 'إعدادات الملف الشخصي';
 
   @override
   String get roomFollowing => 'تمت المتابعة';
@@ -668,13 +1034,135 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomNoBannedUsers => 'لا يوجد مستخدمون محظورون من هذه الغرفة.';
 
   @override
+  String get roomRestrictedUsers => 'القائمة السوداء للغرفة';
+
+  @override
+  String get roomBanPermanent => 'حظر دائم من الغرفة';
+
+  @override
+  String get roomKickFiveMinutes => 'طرد لمدة ٥ دقائق';
+
+  @override
+  String get roomKickFifteenMinutes => 'طرد لمدة ١٥ دقيقة';
+
+  @override
+  String get roomInviteToSpeak => 'دعوة للتحدث';
+
+  @override
+  String get roomSpeakerInviteTitle => 'دعوة للتحدث';
+
+  @override
+  String roomSpeakerInviteBody(String name) {
+    return 'دعاك $name للصعود إلى مقعد. يبقى المايك مكتومًا حتى تشغّله.';
+  }
+
+  @override
+  String get roomSpeakerIgnore => 'تجاهل';
+
+  @override
+  String get roomSpeakerAccept => 'قبول والصعود';
+
+  @override
+  String get roomSpeakerInviteSent => 'تم إرسال دعوة التحدث';
+
+  @override
+  String get roomSpeakerUnavailable => 'لم تعد الدعوة أو مقعد المايك متاحًا.';
+
+  @override
+  String get roomFavoriteUsers => 'من أعجبوا بالغرفة';
+
+  @override
+  String get roomNoFavoriteUsers => 'لا توجد إعجابات بهذه الغرفة بعد.';
+
+  @override
+  String notificationRoomFavorited(String name) {
+    return 'أُعجب $name بغرفتك';
+  }
+
+  @override
+  String roomRemovedUntil(String date) {
+    return 'مُزال حتى $date';
+  }
+
+  @override
   String get roomUnban => 'إلغاء الحظر';
 
   @override
   String get roomSettingsTitle => 'إعدادات الغرفة';
 
   @override
+  String get roomSettingsDetails => 'تفاصيل الغرفة';
+
+  @override
+  String get roomSettingsAccess => 'الظهور والدخول';
+
+  @override
+  String get roomSettingsAppearance => 'المظهر';
+
+  @override
+  String get roomSettingsManagement => 'الإدارة';
+
+  @override
   String get roomLockEntry => 'قفل دخول الغرفة';
+
+  @override
+  String get roomPinSettings => 'رمز دخول الغرفة';
+
+  @override
+  String get roomPinProtected => 'تتطلب رمز دخول';
+
+  @override
+  String get roomPinEntryTitle => 'أدخل رمز الغرفة';
+
+  @override
+  String get roomPinEnter => 'دخول الغرفة';
+
+  @override
+  String get roomPinEntryBody =>
+      'اطلب الرمز المكوّن من ستة أرقام من صاحب الغرفة أو أحد المشرفين.';
+
+  @override
+  String get roomPinHint => 'رمز من ستة أرقام';
+
+  @override
+  String get roomPinShow => 'إظهار الرمز';
+
+  @override
+  String get roomPinHide => 'إخفاء الرمز';
+
+  @override
+  String get roomPinInvalid => 'رمز الغرفة غير صحيح. حاول مجدداً.';
+
+  @override
+  String get roomPinTooMany => 'محاولات كثيرة جداً. حاول لاحقاً.';
+
+  @override
+  String get roomPinManageBody =>
+      'يمكن لصاحب الغرفة والمشرفين فقط عرض رمز الدخول الحالي.';
+
+  @override
+  String get roomPinCurrent => 'رمز الدخول الحالي';
+
+  @override
+  String get roomPinNeedsReset => 'أعد تعيين الرمز مرة واحدة ليظهر هنا.';
+
+  @override
+  String get roomPinLoadFailed => 'تعذّر تحميل رمز الدخول الحالي.';
+
+  @override
+  String get roomPinRetry => 'حاول مجدداً';
+
+  @override
+  String get roomPinSet => 'تعيين الرمز';
+
+  @override
+  String get roomPinRemove => 'إزالة الرمز';
+
+  @override
+  String get roomPinSaved => 'تم تحديث رمز الغرفة';
+
+  @override
+  String get roomPinRemoved => 'تمت إزالة رمز الغرفة';
 
   @override
   String get roomCloseRoom => 'إغلاق الغرفة';
@@ -690,11 +1178,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomLeaveRoom => 'مغادرة الغرفة';
 
   @override
+  String get roomDropToLeave => 'أفلت للمغادرة';
+
+  @override
   String get roomLeaveConfirmTitle => 'مغادرة هذه الغرفة؟';
 
   @override
   String get roomLeaveConfirmBody =>
       'سيتم إخلاء مقعدك. يمكنك الانضمام إلى الغرفة مرة أخرى لاحقًا.';
+
+  @override
+  String get roomLeaveAudienceConfirmBody =>
+      'يمكنك الانضمام إلى الغرفة مرة أخرى لاحقًا.';
 
   @override
   String get gameRequestTitle => 'طلب لعبة';
@@ -759,6 +1254,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomChooseBackground => 'خلفية الغرفة';
 
   @override
+  String get roomBackgroundPresets => 'اختر خلفية للغرفة';
+
+  @override
+  String get roomBackgroundMidnight => 'صالة منتصف الليل';
+
+  @override
+  String get roomBackgroundCelestial => 'سماء النجوم';
+
+  @override
+  String get roomBackgroundGarden => 'حديقة النيون';
+
+  @override
+  String get roomBackgroundUploadOwn => 'رفع صورة خاصة بي';
+
+  @override
   String get roomImageSelected => 'تم الاختيار';
 
   @override
@@ -811,6 +1321,41 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomControlEffects => 'المؤثرات';
 
   @override
+  String get roomEffectsTitle => 'إرسال مؤثر إلى الغرفة';
+
+  @override
+  String get roomEffectConfetti => 'احتفال';
+
+  @override
+  String get roomEffectHearts => 'قلوب';
+
+  @override
+  String get roomEffectStars => 'نجوم';
+
+  @override
+  String get roomEffectFireworks => 'ألعاب نارية';
+
+  @override
+  String get roomEffectAurora => 'أضواء الشفق';
+
+  @override
+  String get roomEffectBubbles => 'فقاعات';
+
+  @override
+  String get roomEffectComets => 'شهب';
+
+  @override
+  String get roomEffectSpotlight => 'أضواء مسرحية';
+
+  @override
+  String get roomEffectPetals => 'بتلات';
+
+  @override
+  String roomEffectAnnouncement(String sender, String emoji) {
+    return 'أرسل $sender مؤثراً إلى الغرفة $emoji';
+  }
+
+  @override
   String get roomControlGame => 'لعبة';
 
   @override
@@ -826,6 +1371,35 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get roomLiveBadge => 'مباشر';
+
+  @override
+  String roomGamePlaying(int count) {
+    return 'جارية · يلعب $count';
+  }
+
+  @override
+  String get roomActiveGamesTitle => 'الألعاب الجارية في هذه الغرفة';
+
+  @override
+  String roomGameLobby(int count, int capacity) {
+    return 'الانتظار · $count/$capacity لاعبين';
+  }
+
+  @override
+  String get roomGameJoin => 'انضم';
+
+  @override
+  String get roomGameWatch => 'شاهد';
+
+  @override
+  String get roomGameContinue => 'تابع';
+
+  @override
+  String get roomGameSpectating => 'تشاهد هذه اللعبة';
+
+  @override
+  String get roomGameJoinFailed =>
+      'تعذر الانضمام. ربما امتلأت اللعبة أو بدأت بالفعل.';
 
   @override
   String get gamesTitle => 'الألعاب';
@@ -1055,13 +1629,50 @@ class AppLocalizationsAr extends AppLocalizations {
   String get messagesNewChat => 'رسالة جديدة';
 
   @override
+  String get messagesSearchHint => 'ابحث في المحادثات';
+
+  @override
+  String get messagesEmpty => 'لا توجد رسائل بعد. ابدأ محادثة جديدة.';
+
+  @override
+  String get messagesDiscoverEmpty =>
+      'لا توجد محادثات بعد. تعرّف على أشخاص جدد بالأسفل.';
+
+  @override
+  String get messagesSearchEmpty => 'لا توجد محادثات مطابقة.';
+
+  @override
   String get messagesVoiceNote => 'رسالة صوتية';
 
   @override
   String get profileTitle => 'حسابي';
 
   @override
+  String get profilePersonalTitle => 'ملفي الشخصي';
+
+  @override
+  String get profileOpenDetails => 'عرض الملف الشخصي';
+
+  @override
+  String get profileMyMoments => 'لحظاتي';
+
+  @override
+  String get profileNameTooShort => 'أدخل حرفين على الأقل.';
+
+  @override
   String get profileFollowing => 'يتابع';
+
+  @override
+  String get profileVisitors => 'زوار ملفي';
+
+  @override
+  String get profileNoVisitors => 'لم يشاهد أحد ملفك الشخصي بعد.';
+
+  @override
+  String get profileWatchGame => 'مشاهدة اللعبة';
+
+  @override
+  String get profileWatchUnavailable => 'لا يمكن مشاهدة هذه اللعبة الآن.';
 
   @override
   String get profileFollowers => 'المتابعون';
@@ -1121,6 +1732,19 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر رفع الصورة. اختر صورة JPG أو PNG بحجم لا يتجاوز 24 ميجابايت.';
 
   @override
+  String get profileChangeBanner => 'تغيير صورة غلاف الحساب';
+
+  @override
+  String get profileBannerUpdated => 'تم تحديث صورة غلاف الحساب.';
+
+  @override
+  String get profileBannerFailed =>
+      'تعذّر رفع صورة الغلاف. اختر صورة JPG أو PNG بحجم لا يتجاوز 24 ميجابايت.';
+
+  @override
+  String get profileUsePhoto => 'استخدام هذه الصورة';
+
+  @override
   String get profileBio => 'النبذة';
 
   @override
@@ -1145,7 +1769,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profileFollow => 'متابعة';
 
   @override
-  String get profileUnfollow => 'تتابعه';
+  String get profileUnfollow => 'إلغاء المتابعة';
 
   @override
   String get profileMessage => 'رسالة';
@@ -1234,6 +1858,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get socialAddFriend => 'إضافة صديق';
 
   @override
+  String get socialFindPeopleHint => 'الاسم أو رقم المستخدم';
+
+  @override
+  String get socialFindPeopleHelp =>
+      'ابحث عن شخص باسمه أو برقم معرّفه المكوّن من 6 أرقام لإرسال طلب صداقة.';
+
+  @override
+  String get socialNoPeople =>
+      'لم نجد أشخاصًا مطابقين. جرّب اسمًا أو رقمًا آخر.';
+
+  @override
+  String get socialRequested => 'تم الطلب';
+
+  @override
+  String get socialRequestUnavailable =>
+      'تعذّر إرسال الطلب. ربما أنتما صديقان بالفعل.';
+
+  @override
   String get socialRequestSent => 'تم إرسال طلب الصداقة.';
 
   @override
@@ -1249,7 +1891,75 @@ class AppLocalizationsAr extends AppLocalizations {
   String get socialRemoveFriend => 'إزالة الصديق';
 
   @override
+  String get socialRemoveFollower => 'إزالة المتابع';
+
+  @override
+  String get socialUnfollow => 'إلغاء المتابعة';
+
+  @override
+  String get roomJoinRequestPending => 'الطلب قيد المراجعة';
+
+  @override
+  String get roomJoinRequestSent => 'تم إرسال الطلب إلى مشرفي الغرفة';
+
+  @override
+  String get roomJoinRequests => 'طلبات العضوية';
+
+  @override
+  String get roomNoJoinRequests => 'لا توجد طلبات معلقة';
+
+  @override
+  String get photoCropTitle => 'قص الصورة';
+
+  @override
+  String get photoCropHint => 'اسحب الصورة وحدد الإطار، وقرّب بإصبعين';
+
+  @override
+  String get photoCropZoom => 'تكبير الصورة';
+
+  @override
   String get socialInvite => 'دعوة الأصدقاء';
+
+  @override
+  String get roomInviteTitle => 'دعوة إلى الغرفة';
+
+  @override
+  String get roomInviteSearchHint => 'ابحث بالاسم أو رقم التعريف';
+
+  @override
+  String get roomInviteSearchShort => 'اكتب حرفين على الأقل للبحث.';
+
+  @override
+  String get roomInviteSearchResults => 'نتائج البحث';
+
+  @override
+  String get roomInviteNoFriends =>
+      'لا يوجد أصدقاء لدعوتهم هنا. ابحث عن شخص بالاسم أو رقم التعريف.';
+
+  @override
+  String get roomInviteNoResults => 'لم يتم العثور على أشخاص.';
+
+  @override
+  String get roomInviteLoadError => 'تعذّر تحميل الأصدقاء.';
+
+  @override
+  String get roomInviteSearchError => 'تعذّر البحث عن الأشخاص. حاول مجددًا.';
+
+  @override
+  String get roomInviteAction => 'دعوة';
+
+  @override
+  String get roomInviteSent => 'تمت الدعوة';
+
+  @override
+  String get roomInviteSendError =>
+      'تعذّر إرسال الدعوة. قد يكون هذا الشخص غير متاح.';
+
+  @override
+  String get roomInviteLoadingFriends => 'جارٍ تحميل الأصدقاء…';
+
+  @override
+  String get roomInviteSearching => 'جارٍ البحث…';
 
   @override
   String get socialInvited => 'تم إرسال دعوة الغرفة.';
@@ -1261,6 +1971,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get socialEmptyRequests => 'لا توجد طلبات صداقة معلقة.';
 
   @override
+  String get friendRequestPopupTitle => 'طلب صداقة';
+
+  @override
+  String friendRequestPopupBody(String name) {
+    return 'يريد $name إضافتك صديقاً.';
+  }
+
+  @override
+  String get friendRequestPopupLater => 'لاحقاً';
+
+  @override
+  String get friendRequestPopupDecline => 'رفض';
+
+  @override
+  String get friendRequestPopupAccept => 'قبول';
+
+  @override
+  String get friendRequestPopupUnavailable =>
+      'تعذّر الرد على طلب الصداقة. حاول مجدداً.';
+
+  @override
   String get socialEmptyInvites => 'لا توجد دعوات غرف معلقة.';
 
   @override
@@ -1268,6 +1999,111 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get roomsTitle => 'الغرف';
+
+  @override
+  String get roomsMine => 'غرفتي';
+
+  @override
+  String get roomsMemberships => 'عضوياتي';
+
+  @override
+  String get roomsFollowing => 'أتابعها';
+
+  @override
+  String get roomsFollowingEmpty => 'تظهر الغرف هنا بعد قبول عضويتك فيها.';
+
+  @override
+  String get roomsRecent => 'مؤخرًا';
+
+  @override
+  String get roomsRecentEmpty => 'ستظهر هنا الغرف التي تدخلها.';
+
+  @override
+  String get roomsLiked => 'الغرف التي أعجبتني';
+
+  @override
+  String get roomsLikedEmpty => 'اضغط القلب بجانب أي غرفة لتجدها هنا.';
+
+  @override
+  String get roomsLiveEmpty => 'لا توجد غرف مباشرة الآن.';
+
+  @override
+  String get roomsBrowseCountries => 'استكشاف الغرف حسب البلد';
+
+  @override
+  String get roomsExplore => 'استكشف';
+
+  @override
+  String get roomsCountry => 'البلد';
+
+  @override
+  String get roomsRecommended => 'مقترحة';
+
+  @override
+  String get roomsPk => 'مواجهة';
+
+  @override
+  String get roomsGames => 'ألعاب';
+
+  @override
+  String get roomsLive => 'مباشر';
+
+  @override
+  String get roomsMyGroups => 'غرفي';
+
+  @override
+  String get roomsJoined => 'الغرف المنضم إليها';
+
+  @override
+  String get roomsMineEmpty =>
+      'لا توجد غرف هنا بعد. استكشف الغرف للانضمام إلى واحدة.';
+
+  @override
+  String get roomsExploreAction => 'استكشف الغرف';
+
+  @override
+  String get roomsExploreEmpty => 'لا توجد غرف تطابق هذا التصنيف حالياً.';
+
+  @override
+  String get roomsChooseCountry => 'اختر بلداً';
+
+  @override
+  String get roomsSearchCountries => 'ابحث عن بلد';
+
+  @override
+  String get roomsNoCountries => 'لم يتم العثور على بلدان.';
+
+  @override
+  String roomsCountryCount(int count) {
+    return 'الغرف: $count';
+  }
+
+  @override
+  String get roomsCountLabel => 'الغرف';
+
+  @override
+  String get roomsCountryEmpty => 'لا توجد غرف في هذا البلد بعد.';
+
+  @override
+  String get roomsCountrySelect => 'اختر بلداً لاستكشاف الغرف';
+
+  @override
+  String get roomsFeatured => 'غرف مميزة';
+
+  @override
+  String get roomsBrowseFeatured => 'اكتشف الغرف المباشرة';
+
+  @override
+  String get roomsCountryOptional => 'بلد الغرفة (اختياري)';
+
+  @override
+  String get roomsClearCountry => 'إزالة البلد';
+
+  @override
+  String get authCountry => 'بلدك';
+
+  @override
+  String get authCountryRequired => 'اختر بلدك للمتابعة.';
 
   @override
   String get languagePickerTitle => 'اللغة';
@@ -1411,4 +2247,854 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get roomImageUploadFailed =>
       'تعذر رفع الصورة. اختر صورة JPG أو PNG بحجم لا يتجاوز 24 ميغابايت.';
+
+  @override
+  String get achievementsIntro =>
+      'العب وأنشئ الغرف وتعرّف على الأصدقاء لتحصل على الشارات.';
+
+  @override
+  String get achievementsEarned => 'مكتملة';
+
+  @override
+  String achievementsProgress(int progress, int target) {
+    return '$progress من $target';
+  }
+
+  @override
+  String get achievementsLoadFailed => 'تعذر تحميل الإنجازات. حاول مرة أخرى.';
+
+  @override
+  String get achievementFirstGame => 'اللعبة الأولى';
+
+  @override
+  String get achievementFirstGameHint => 'أكمل لعبة مع أصدقائك.';
+
+  @override
+  String get achievementFiveGames => 'لاعب متمرس';
+
+  @override
+  String get achievementFiveGamesHint => 'أكمل خمس ألعاب.';
+
+  @override
+  String get achievementFirstRoom => 'المضيف الأول';
+
+  @override
+  String get achievementFirstRoomHint => 'أنشئ غرفتك الأولى.';
+
+  @override
+  String get achievementThreeRooms => 'صانع الغرف';
+
+  @override
+  String get achievementThreeRoomsHint => 'أنشئ ثلاث غرف.';
+
+  @override
+  String get achievementFirstFriend => 'الصديق الأول';
+
+  @override
+  String get achievementFirstFriendHint => 'كوّن صداقة.';
+
+  @override
+  String get achievementFiveFriends => 'دائرة الأصدقاء';
+
+  @override
+  String get achievementFiveFriendsHint => 'كوّن خمس صداقات.';
+
+  @override
+  String get roomShareLink => 'مشاركة رابط الغرفة';
+
+  @override
+  String get roomLinkCopied => 'تم نسخ رابط الغرفة. أرسله إلى صديق!';
+
+  @override
+  String get roomLinkLoading => 'جارٍ فتح الغرفة…';
+
+  @override
+  String get roomLinkUnavailable => 'هذه الغرفة لم تعد متاحة.';
+
+  @override
+  String get roomLinkRetry => 'حاول مرة أخرى';
+
+  @override
+  String get homeFindFriends => 'تعرّف على أصدقاء';
+
+  @override
+  String get homeYourFriends => 'أصدقاؤك';
+
+  @override
+  String get homeOtherPeople => 'أشخاص آخرون';
+
+  @override
+  String get homeOtherPeopleEmpty => 'لا يوجد أشخاص جدد لاقتراحهم الآن.';
+
+  @override
+  String get homeFriendJoin => 'انضم';
+
+  @override
+  String homeFriendLevel(int level) {
+    return 'المستوى $level';
+  }
+
+  @override
+  String get profileDetails => 'التفاصيل';
+
+  @override
+  String profileIdLabel(String id) {
+    return 'المعرّف: $id';
+  }
+
+  @override
+  String get profileIdCopied => 'تم نسخ المعرّف';
+
+  @override
+  String profileMemberSince(int year) {
+    return 'عضو منذ $year';
+  }
+
+  @override
+  String get profileAboutTab => 'نبذة';
+
+  @override
+  String profileMomentsTab(int count) {
+    return 'اللحظات ($count)';
+  }
+
+  @override
+  String get profileChatRooms => 'غرف الدردشة';
+
+  @override
+  String get profileNoRooms => 'لا توجد غرف منضم إليها بعد.';
+
+  @override
+  String get profileGameStats => 'إحصاءات الألعاب';
+
+  @override
+  String get profileNoGames => 'لا توجد ألعاب مكتملة بعد.';
+
+  @override
+  String profileMatches(int count) {
+    return '$count مباريات';
+  }
+
+  @override
+  String get profileGiftsReceived => 'الهدايا المستلمة';
+
+  @override
+  String get profileNoGifts => 'لم تُستلم هدايا بعد.';
+
+  @override
+  String get profileNoMoments => 'لا توجد لحظات بعد.';
+
+  @override
+  String get profileRelationships => 'العلاقات';
+
+  @override
+  String get relationshipDating => 'في علاقة';
+
+  @override
+  String get relationshipEngaged => 'مخطوبان';
+
+  @override
+  String get relationshipMarried => 'متزوجان';
+
+  @override
+  String get relationshipBrotherhood => 'أخوّة';
+
+  @override
+  String get relationshipRequest => 'طلب علاقة';
+
+  @override
+  String get relationshipRequestTitle => 'اختر نوع العلاقة';
+
+  @override
+  String get relationshipPendingOutgoing => 'بانتظار الموافقة';
+
+  @override
+  String get relationshipPendingIncoming => 'بانتظار ردّك';
+
+  @override
+  String get relationshipChangeOutgoing => 'تم إرسال طلب التغيير';
+
+  @override
+  String get relationshipChangeIncoming => 'طلب تغيير بانتظار ردّك';
+
+  @override
+  String get relationshipAccept => 'قبول';
+
+  @override
+  String get relationshipDecline => 'رفض';
+
+  @override
+  String get relationshipCancel => 'إلغاء الطلب';
+
+  @override
+  String get relationshipChange => 'تغيير النوع';
+
+  @override
+  String get relationshipEnd => 'إنهاء العلاقة';
+
+  @override
+  String get relationshipEndConfirm => 'هل تريد إنهاء هذه العلاقة؟';
+
+  @override
+  String get relationshipUnavailable => 'تعذّر تحديث العلاقة. حاول مرة أخرى.';
+
+  @override
+  String get relationshipNoConnections => 'لا توجد علاقات بعد.';
+
+  @override
+  String get relationshipPopupTitle => 'طلب ارتباط';
+
+  @override
+  String relationshipPopupRequestBody(String name, String type) {
+    return 'يريد $name الارتباط بك بصفة $type.';
+  }
+
+  @override
+  String relationshipPopupChangeBody(String name, String type) {
+    return 'يريد $name تغيير علاقتكما إلى $type.';
+  }
+
+  @override
+  String get relationshipPopupLater => 'لاحقاً';
+
+  @override
+  String notificationRelationshipRequest(String name) {
+    return 'أرسل لك $name طلب علاقة';
+  }
+
+  @override
+  String notificationRelationshipChange(String name) {
+    return 'طلب $name تغيير نوع العلاقة';
+  }
+
+  @override
+  String notificationRelationshipAccepted(String name) {
+    return 'وافق $name على العلاقة';
+  }
+
+  @override
+  String notificationRelationshipDeclined(String name) {
+    return 'رفض $name طلب العلاقة';
+  }
+
+  @override
+  String get appearanceTitle => 'المظهر';
+
+  @override
+  String get appearanceLight => 'الوضع الفاتح';
+
+  @override
+  String get appearanceDark => 'الوضع الداكن';
+
+  @override
+  String get appearanceSystem => 'حسب إعدادات الجهاز';
+
+  @override
+  String get entranceTitle => 'مؤثرات دخول الغرفة';
+
+  @override
+  String get entranceHint =>
+      'اختر المؤثر الذي يراه الجميع عند دخولك الغرفة. اضغط عليه لمعاينته. خيار الإيقاف يخفي مؤثر دخولك فقط.';
+
+  @override
+  String get entranceNova => 'شهاب';
+
+  @override
+  String get entranceRoyal => 'ملكي';
+
+  @override
+  String get entrancePulse => 'نبض';
+
+  @override
+  String get entranceOff => 'إيقاف';
+
+  @override
+  String get entranceYou => 'أنت';
+
+  @override
+  String get entranceJoined => 'انضمام إلى الغرفة';
+
+  @override
+  String get roomChatFilterTitle => 'عرض الرسائل';
+
+  @override
+  String get roomChatFilterAll => 'كل الرسائل';
+
+  @override
+  String get roomChatFilterMe => 'رسائلي فقط';
+
+  @override
+  String get roomChatFilterGifts => 'الهدايا';
+
+  @override
+  String get roomChatFilterActivity => 'نشاط الغرفة';
+
+  @override
+  String get roomChatFilterPerson => 'شخص محدد';
+
+  @override
+  String get roomChatFilterEmpty => 'لا توجد رسائل في هذا العرض بعد.';
+
+  @override
+  String get roomProfileViewFull => 'عرض الملف الشخصي الكامل';
+
+  @override
+  String get roomSeatCount => 'عدد المقاعد';
+
+  @override
+  String roomSeatCountOption(int count) {
+    return '$count مقاعد';
+  }
+
+  @override
+  String get roomSeatCountHint =>
+      'عند تقليل عدد المقاعد، ينتقل الجالسون على المقاعد المُزالة إلى الحضور ويبقون في الغرفة.';
+
+  @override
+  String get roomKickInstant => 'طرد لحظي · يمكنه العودة فورًا';
+
+  @override
+  String get roomKickHour => 'طرد لمدة ساعة';
+
+  @override
+  String get roomKickDay => 'طرد لمدة ٢٤ ساعة';
+
+  @override
+  String get roomKickDuration => 'اختر مدة الطرد';
+
+  @override
+  String get roomYouWereRemoved => 'تم إخراجك من الغرفة.';
+
+  @override
+  String get roomGamesManagersOnly =>
+      'يختار مالك الغرفة أو المشرف اللعبة. يمكنك الانضمام إليها أو مشاهدتها هنا بعد فتحها.';
+
+  @override
+  String get roomInviteMembership => 'دعوة لعضوية الغرفة';
+
+  @override
+  String get roomMembershipInviteSent => 'تم إرسال دعوة العضوية';
+
+  @override
+  String get roomMembershipInviteTitle => 'دعوة لعضوية الغرفة';
+
+  @override
+  String roomMembershipInviteBody(String name, String room) {
+    return 'يدعوك $name لتصبح عضوًا في $room. تبقى عضويتك حتى بعد مغادرة الغرفة.';
+  }
+
+  @override
+  String roomActivityFavorite(String name, String room) {
+    return 'أُعجب $name بغرفة $room 💗';
+  }
+
+  @override
+  String roomActivityMembershipRequested(String name, String room) {
+    return 'قدّم $name طلب عضوية في غرفة $room';
+  }
+
+  @override
+  String roomActivityMembershipInvited(String name, String target) {
+    return 'دعا $name المستخدم $target ليصبح عضوًا في الغرفة';
+  }
+
+  @override
+  String roomActivityMembershipAccepted(String name, String room) {
+    return 'أصبح $name عضوًا في غرفة $room';
+  }
+
+  @override
+  String roomMembershipDeclined(String name, String room) {
+    return 'رفض $name طلب العضوية في غرفة $room';
+  }
+
+  @override
+  String notificationRelationshipEnded(String name) {
+    return 'أنهى $name العلاقة';
+  }
+
+  @override
+  String get roomLeaveSeatConfirmTitle => 'هل تريد ترك هذا المقعد؟';
+
+  @override
+  String get roomLeaveSeatConfirmBody =>
+      'ستنتقل إلى منطقة الحضور. ستبقى داخل الغرفة ولن تُلغى عضويتك.';
+
+  @override
+  String get roomLockMicrophone => 'قفل مايك المقعد';
+
+  @override
+  String get roomUnlockMicrophone => 'فك قفل مايك المقعد';
+
+  @override
+  String get roomMicrophoneLocked => 'المايك مقفل';
+
+  @override
+  String get roomMicrophoneLockedBody =>
+      'قفل أحد مسؤولي الغرفة المايكروفون الخاص بك.';
+
+  @override
+  String get roomTakeSeatForMic => 'اختر مقعدًا أولًا لاستخدام المايكروفون.';
+
+  @override
+  String get roomCopyId => 'نسخ معرّف الغرفة';
+
+  @override
+  String get roomIdCopied => 'تم نسخ معرّف الغرفة';
+
+  @override
+  String get roomJoinRequestDeclined => 'رُفض طلب العضوية';
+
+  @override
+  String get roomJoinRequestDeclinedBody =>
+      'رفض مسؤولو الغرفة طلبك. يمكنك إرسال طلب جديد.';
+
+  @override
+  String get roomJoinRequestAccepted => 'قُبلت العضوية';
+
+  @override
+  String get roomMembershipStatus => 'حالة عضويتك';
+
+  @override
+  String get roomRequestMembership => 'طلب العضوية';
+
+  @override
+  String get giftRecipientSelf => 'نفسي';
+
+  @override
+  String get giftInsufficientGold => 'رصيد الذهب لا يكفي لهذه الهدية.';
+
+  @override
+  String get giftSelfChargeNotice =>
+      'الهدية لنفسك تخصم قيمتها من الذهب ثم تعيدها إلى رصيدك، فيبقى رصيدك النهائي كما هو.';
+
+  @override
+  String get dailyTitle => 'المهام اليومية';
+
+  @override
+  String get dailySubtitle => 'العب مع أصدقائك واكسب مكافآت كل يوم.';
+
+  @override
+  String get dailyCheckIn => 'سجّل حضورك اليوم';
+
+  @override
+  String get dailyPlayGame => 'أكمل لعبة';
+
+  @override
+  String get dailyPlayThree => 'تحدي الألعاب اليومي';
+
+  @override
+  String get dailyClaim => 'استلام';
+
+  @override
+  String get dailyClaimed => 'تم الاستلام';
+
+  @override
+  String get dailyInProgress => 'قيد الإنجاز';
+
+  @override
+  String get dailyStreak => 'أيام الحضور المتتالية';
+
+  @override
+  String get dailyReset => 'التجديد القادم';
+
+  @override
+  String get dailyRewardClaimed => 'تمت إضافة الذهب إلى رصيدك!';
+
+  @override
+  String get homeFriendsQuick => 'الأصدقاء';
+
+  @override
+  String get dailyLoginRewardTitle => 'مكافأة الدخول اليومي';
+
+  @override
+  String dailyLoginRewardAdded(int gold) {
+    final intl.NumberFormat goldNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String goldString = goldNumberFormat.format(gold);
+
+    return 'أُضيف إلى رصيدك $goldString ذهب';
+  }
+
+  @override
+  String dailyLoginRewardStreak(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$daysString يومًا على التوالي',
+      few: '$daysString أيام على التوالي',
+      two: 'يومان على التوالي',
+      one: 'يوم واحد على التوالي',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dailyLoginRewardDone => 'متابعة';
+
+  @override
+  String get dailyRules =>
+      'أكمل المباريات عبر الإنترنت وشارك بدورك لاحتساب التقدم. تتجدد المهام يومياً عند الساعة 00:00 بالتوقيت العالمي UTC.';
+
+  @override
+  String get dailyEmpty => 'ستظهر مهام جديدة هنا قريباً.';
+
+  @override
+  String get cosmeticsTitle => 'مجموعتي';
+
+  @override
+  String get cosmeticsSubtitle => 'إطارات تكسبها خلال رحلتك في اللعب.';
+
+  @override
+  String get cosmeticsEquip => 'استخدام الإطار';
+
+  @override
+  String get cosmeticsEquipped => 'مستخدم حالياً';
+
+  @override
+  String get cosmeticsRemove => 'إزالة الإطار';
+
+  @override
+  String get cosmeticsLocked => 'مقفل';
+
+  @override
+  String get cosmeticsCheckIns => 'أيام تسجيل الحضور';
+
+  @override
+  String get cosmeticsGames => 'ألعاب مكتملة';
+
+  @override
+  String get cosmeticsFriends => 'الأصدقاء';
+
+  @override
+  String get cosmeticsEmpty => 'ستتوفر عناصر جديدة قريباً.';
+
+  @override
+  String get cosmeticsSaved => 'تم تحديث إطار صورتك.';
+
+  @override
+  String get groupNew => 'مجموعة جديدة';
+
+  @override
+  String get groupName => 'اسم المجموعة';
+
+  @override
+  String get groupCreate => 'إنشاء مجموعة';
+
+  @override
+  String get groupSelectFriends => 'اختر أصدقاء لمجموعتك';
+
+  @override
+  String get groupMembers => 'الأعضاء';
+
+  @override
+  String get groupOwner => 'المالك';
+
+  @override
+  String get groupRename => 'تغيير اسم المجموعة';
+
+  @override
+  String get groupAddMembers => 'إضافة أصدقاء';
+
+  @override
+  String get groupLeave => 'مغادرة المجموعة';
+
+  @override
+  String get groupRemove => 'إزالة العضو';
+
+  @override
+  String get groupLeaveConfirm =>
+      'هل تريد مغادرة المحادثة؟ إذا كنت المالك، تنتقل الملكية إلى أقدم عضو متبقٍ.';
+
+  @override
+  String get groupRemoveConfirm => 'هل تريد إزالة هذا العضو من المحادثة؟';
+
+  @override
+  String get groupUnavailable => 'هذه المحادثة غير متاحة أو لم تعد عضواً فيها.';
+
+  @override
+  String get groupSendError =>
+      'لم تُرسل الرسالة. تم الاحتفاظ بنصك، حاول مجدداً.';
+
+  @override
+  String get groupFriendsEmpty => 'أضف أصدقاء أولاً لبدء محادثة جماعية.';
+
+  @override
+  String get groupAddedNotification => 'أضافك إلى مجموعة';
+
+  @override
+  String get groupMessageNotification => 'أرسل رسالة جماعية';
+
+  @override
+  String get engagementRetry => 'حاول مجدداً';
+
+  @override
+  String get engagementSave => 'حفظ';
+
+  @override
+  String get engagementConfirm => 'تأكيد';
+
+  @override
+  String get roomTypeTitle => 'تجربة الغرفة';
+
+  @override
+  String get roomTypeNormal => 'غرفة اجتماعية';
+
+  @override
+  String get roomTypeNormalBody => 'دردشة وألعاب وموسيقى مع الأصدقاء.';
+
+  @override
+  String get roomTypeWedding => 'حفل زفاف';
+
+  @override
+  String get roomTypeWeddingBody =>
+      'ثيم الخواتم ومقعدان للعريس والعروس مع مقاعد للضيوف.';
+
+  @override
+  String get roomTypeCinema => 'سينما';
+
+  @override
+  String get roomTypeCinemaBody =>
+      'شاهدوا يوتيوب معاً على شاشة فوق مقاعد الحضور.';
+
+  @override
+  String get roomWeddingTitle => 'معاً تحت الأضواء';
+
+  @override
+  String get roomWeddingGroom => 'العريس';
+
+  @override
+  String get roomWeddingBride => 'العروس';
+
+  @override
+  String get roomWeddingManage => 'اختيار العريس والعروس';
+
+  @override
+  String get roomWeddingUnassigned => 'لم يُحدّد بعد';
+
+  @override
+  String get roomWeddingReserved =>
+      'هذا المقعد مخصص للعريس أو العروس بعد تعيينهما.';
+
+  @override
+  String get roomWeddingHint =>
+      'يختار مالك الغرفة أو المشرف العريس والعروس، ويجلس كل منهما عندما يكون مستعداً.';
+
+  @override
+  String get roomCinemaScreen => 'يُعرض الآن';
+
+  @override
+  String get roomCinemaEmpty => 'الشاشة جاهزة لسهرة المشاهدة القادمة.';
+
+  @override
+  String get roomCinemaChoose => 'اختيار فيديو من يوتيوب';
+
+  @override
+  String get roomYoutubeSync => 'المزامنة مع الغرفة';
+
+  @override
+  String get roomYoutubePlayback => 'تشغيل الغرفة';
+
+  @override
+  String get roomYoutubePlayHint =>
+      'إذا لم يبدأ الفيديو، اضغط تشغيل على الفيديو للانضمام إلى المشاهدة.';
+
+  @override
+  String get roomYoutubeSharedHint =>
+      'أوامر تشغيل مالك الغرفة تُطبّق على جميع الحضور.';
+
+  @override
+  String get roomTypeCourtroom => 'المحكمة';
+
+  @override
+  String get roomTypeCourtroomBody =>
+      'قاضٍ ومحاميان ومتهم وشاهد ومقاعد للحضور.';
+
+  @override
+  String get roomCourtJudge => 'القاضي';
+
+  @override
+  String get roomCourtLawyerOne => 'محامي المدعي';
+
+  @override
+  String get roomCourtLawyerTwo => 'محامي الدفاع';
+
+  @override
+  String get roomCourtDefendant => 'المدعى عليه';
+
+  @override
+  String get roomCourtClaimant => 'المدعي';
+
+  @override
+  String get roomCourtWitness => 'الشاهد';
+
+  @override
+  String get roomCourtAudience => 'الحضور';
+
+  @override
+  String get roomCourtManage => 'تعيين أدوار المحكمة';
+
+  @override
+  String get roomCourtUnassigned => 'غير معيّن';
+
+  @override
+  String get roomCourtReserved =>
+      'هذا المقعد مخصص للشخص المعيّن لهذا الدور في المحكمة.';
+
+  @override
+  String get roomCourtRolesBody =>
+      'اختر شخصاً مختلفاً من الغرفة لكل دور. يختار المشاركون الجلوس بأنفسهم.';
+
+  @override
+  String get roomSettingsTabDetails => 'التفاصيل';
+
+  @override
+  String get roomSettingsTabLayout => 'التخطيط';
+
+  @override
+  String get roomSettingsTabAccess => 'الوصول';
+
+  @override
+  String get roomSettingsSaving => 'جارٍ الحفظ…';
+
+  @override
+  String get roomSettingsLockHint => 'منع الزوار الجدد من دخول الغرفة.';
+
+  @override
+  String get roomSettingsNoPin => 'لم يتم تعيين رمز دخول';
+
+  @override
+  String get roomSettingsWorking => 'جارٍ تطبيق التغيير…';
+
+  @override
+  String get privacyOnlineTitle => 'إظهار حالة الاتصال';
+
+  @override
+  String get privacyOnlineHint =>
+      'اسمح للآخرين برؤية اتصالك. عند الإيقاف ستظهر كغير متصل في ملفك وقوائم الأصدقاء.';
+
+  @override
+  String get friendsFilterAll => 'الكل';
+
+  @override
+  String get friendsFilterEmpty => 'لا يوجد أصدقاء ضمن هذا الفلتر';
+
+  @override
+  String get roomSeatReaction => 'تفاعل';
+
+  @override
+  String get roomReactionTakeSeat => 'اجلس على مقعد لاستخدام تفاعل المقعد';
+
+  @override
+  String get roomCelebrationsTitle => 'الهدايا والمؤثرات';
+
+  @override
+  String get roomBattleTitle => 'تحدي الفرق';
+
+  @override
+  String get roomBattleTeamA => 'الفريق الأول';
+
+  @override
+  String get roomBattleTeamB => 'الفريق الثاني';
+
+  @override
+  String get roomBattleStart => 'بدء التحدي';
+
+  @override
+  String get roomBattleStop => 'إنهاء التحدي';
+
+  @override
+  String get roomBattleDuration => 'المدة';
+
+  @override
+  String get roomBattleHelp =>
+      'تُضاف قيمة الهدايا بالذهب لنقاط فريق المستلم. لا تُحسب الهدايا للنفس. النقاط لا تضيف أو تخصم ذهبًا إضافيًا.';
+
+  @override
+  String get roomBattleSelectTeams =>
+      'اختر من شخص إلى ٥ أشخاص لكل فريق، دون تكرار.';
+
+  @override
+  String get roomBattleFinished => 'انتهى التحدي';
+
+  @override
+  String get roomBattleTie => 'تعادل';
+
+  @override
+  String get roomBattleDuration1 => 'دقيقة واحدة';
+
+  @override
+  String get roomBattleDuration3 => '٣ دقائق';
+
+  @override
+  String get roomBattleDuration5 => '٥ دقائق';
+
+  @override
+  String get roomBattleDuration10 => '١٠ دقائق';
+
+  @override
+  String get roomMusicUploadTitle => 'رفع أغنية';
+
+  @override
+  String get roomMusicChooseFile => 'اختيار ملف صوت أو فيديو';
+
+  @override
+  String get roomMusicUploadHint =>
+      'MP3 أو M4A أو AAC أو OGG أو WAV أو MP4 أو MOV أو WebM. حتى ٢٤ ميجابايت. تُحوَّل مقاطع الفيديو حتى ٢٠ دقيقة إلى MP3.';
+
+  @override
+  String get roomMusicSongTitle => 'اسم الأغنية';
+
+  @override
+  String get roomMusicArtist => 'الفنان (اختياري)';
+
+  @override
+  String get roomMusicTitleRequired => 'أدخل اسم الأغنية';
+
+  @override
+  String get roomMusicUploadSize =>
+      'اختر ملفًا غير فارغ لا يتجاوز ٢٤ ميجابايت.';
+
+  @override
+  String get roomMusicUploadType => 'اختر ملف صوت أو فيديو بصيغة مدعومة.';
+
+  @override
+  String get roomMusicUploadFailed => 'تعذّر رفع الملف. حاول مجددًا.';
+
+  @override
+  String get roomMusicUploading => 'جارٍ الرفع…';
+
+  @override
+  String get roomMusicUploadDenied =>
+      'يمكن لمالك الغرفة والمشرفين فقط رفع الموسيقى.';
+
+  @override
+  String get roomMusicUploadReady => 'أُضيفت الأغنية إلى قائمة الغرفة';
+
+  @override
+  String get roomMusicConversionQueued =>
+      'أُضيف الفيديو. سيبدأ تحويل الصوت قريبًا.';
+
+  @override
+  String get roomMusicConverting => 'جارٍ تحويل الفيديو إلى MP3…';
+
+  @override
+  String get roomMusicVideoNoAudio => 'لا يحتوي هذا الفيديو على مسار صوتي.';
+
+  @override
+  String get roomMusicVideoTooLong => 'اختر فيديو لا تتجاوز مدته ٢٠ دقيقة.';
+
+  @override
+  String get roomMusicConversionFailed =>
+      'تعذّر تحويل الفيديو. جرّب ملفًا آخر.';
+
+  @override
+  String get roomMusicConversionUnavailable =>
+      'تحويل الفيديو غير متاح مؤقتًا. يمكنك رفع ملف صوتي.';
 }

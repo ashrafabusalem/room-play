@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show Bidi;
 
 import '../core/theme/app_colors.dart';
+import '../core/theme/app_palette.dart';
+import 'game_motion.dart';
 import '../core/theme/app_theme.dart';
 import '../l10n/gen/app_localizations.dart';
 
@@ -56,12 +58,12 @@ class SectionHeader extends StatelessWidget {
                 children: [
                   Text(
                     AppLocalizations.of(context).actionSeeAll,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: kFontFamily,
                       fontFamilyFallback: kFontFallback,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
+                      color: AppPalette.of(context).textSecondary,
                     ),
                   ),
                   const SizedBox(width: 2),
@@ -72,7 +74,7 @@ class SectionHeader extends StatelessWidget {
                         ? Icons.chevron_left_rounded
                         : Icons.chevron_right_rounded,
                     size: 18,
-                    color: AppColors.textSecondary,
+                    color: AppPalette.of(context).textSecondary,
                   ),
                 ],
               ),
@@ -102,14 +104,14 @@ class CountPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = foreground ?? AppColors.textSecondary;
+    final fg = foreground ?? AppPalette.of(context).textSecondary;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: dense ? 8 : 10,
         vertical: dense ? 3 : 5,
       ),
       decoration: BoxDecoration(
-        color: background ?? AppColors.surfaceHigh,
+        color: background ?? AppPalette.of(context).surfaceHigh,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -143,29 +145,38 @@ class LevelBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.levelPink, Color(0xFFFF7AC8)],
+    final color = level >= 80
+        ? AppColors.gold
+        : level >= 50
+        ? AppColors.levelPink
+        : level >= 20
+        ? AppColors.primaryAlt
+        : AppColors.accent;
+    return GameArrival(
+      key: ValueKey('level-$level'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .18),
+          border: Border.all(color: color.withValues(alpha: .7)),
+          borderRadius: BorderRadius.circular(999),
         ),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.bolt_rounded, size: 9, color: Colors.white),
-          Text(
-            '$level',
-            style: const TextStyle(
-              fontFamily: kFontFamily,
-              fontFamilyFallback: kFontFallback,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.bolt_rounded, size: 11, color: color),
+            Text(
+              AppLocalizations.of(context).homeFriendLevel(level),
+              style: TextStyle(
+                fontFamily: kFontFamily,
+                fontFamilyFallback: kFontFallback,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -257,30 +268,37 @@ class CircleIconButton extends StatelessWidget {
     required this.icon,
     this.onTap,
     this.size = 40,
-    this.background = AppColors.surfaceHigh,
-    this.foreground = AppColors.textPrimary,
+    this.background,
+    this.foreground,
     this.iconSize,
   });
 
   final IconData icon;
   final VoidCallback? onTap;
   final double size;
-  final Color background;
-  final Color foreground;
+  final Color? background;
+  final Color? foreground;
   final double? iconSize;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: background,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Icon(icon, size: iconSize ?? size * 0.5, color: foreground),
+    return PressFeedback(
+      enabled: onTap != null,
+      child: Material(
+        color: background ?? AppPalette.of(context).surfaceHigh,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              icon,
+              size: iconSize ?? size * 0.5,
+              color: foreground ?? AppPalette.of(context).textPrimary,
+            ),
+          ),
         ),
       ),
     );
@@ -307,12 +325,12 @@ class NotDesignedYet extends StatelessWidget {
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: AppPalette.of(context).surface,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.design_services_rounded,
-                color: AppColors.textTertiary,
+                color: AppPalette.of(context).textTertiary,
               ),
             ),
             const SizedBox(height: 16),

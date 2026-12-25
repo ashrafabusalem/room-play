@@ -171,6 +171,41 @@ production keeps an exemption you no longer need.
 
 ## 7. Every deploy after the first
 
+Moments now allow four images of up to 24 MiB each. For the PHP version serving
+this site, set `upload_max_filesize` above 24M and `post_max_size` above 96M
+(128M is a practical minimum), then restart the relevant lsphp service. A
+smaller PHP limit can reject the request before Laravel receives it.
+
+The ten-seat room update adds position 10 to existing nine-seat rooms during
+`migrate --force`; deploy the API and migration before testing the new APK.
+Friend online status uses a foreground heartbeat, so keep `CACHE_STORE` on a
+shared store such as `database` or Redis, not the per-request `array` store.
+
+Room music also requires its migration before the music-enabled APK can use the
+feature. Run `artisan storage:link` once (from `api/`) so approved tracks uploaded
+in Admin → Music are publicly streamable at `/storage/room-music/`. Set PHP's
+`upload_max_filesize` at least 24M and `post_max_size` above that limit for these
+audio files, then restart the site's PHP handler. Upload only music for which
+you hold the necessary streaming rights; YouTube links use the visible player
+inside the room and cannot be used as background audio.
+
+In-app room uploads also require `2026_11_13_000004_add_room_music_uploads.php`.
+Owners and moderators can add audio directly or convert uploaded MP4, MOV and
+WebM files to MP3 (24 MiB per file; video duration at most 20 minutes). Install
+`ffmpeg` and `ffprobe` at `/usr/bin/`, then run a dedicated worker as the site's
+user from the API directory:
+
+```bash
+php artisan queue:work media --queue=room-media --sleep=2 --tries=1 --timeout=120 --max-time=3600
+```
+
+Supervise one media worker, with `stopwaitsecs=150`. The `media` connection has
+`retry_after=180`; rebuild the configuration cache after deploying it. Keep the
+ordinary queue worker running separately. Originals and temporary conversion
+files remain on the private disk and are removed after conversion or failure.
+Uploaded tracks belong to their room and do not replace the currently playing
+song until the owner or moderator selects them.
+
 ```bash
 cd /home/api.example.com/public_html/api
 git pull

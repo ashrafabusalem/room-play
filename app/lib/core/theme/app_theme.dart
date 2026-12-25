@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
+import '../../widgets/game_motion.dart';
 
 /// Shared sizing constants. The mockup uses a consistent 20px radius on cards
 /// and 16px screen gutters.
@@ -43,6 +44,80 @@ class AppTheme {
   AppTheme._();
 
   static const _fontFamily = kFontFamily;
+
+  static ThemeData get light {
+    final base = dark;
+    return base.copyWith(
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: AppColors.lightBg,
+      canvasColor: Colors.white,
+      colorScheme: const ColorScheme.light(
+        primary: AppColors.primary,
+        onPrimary: Colors.white,
+        secondary: AppColors.primary,
+        onSecondary: Colors.white,
+        surface: Colors.white,
+        onSurface: AppColors.lightTextPrimary,
+        error: AppColors.danger,
+      ),
+      textTheme: base.textTheme.apply(
+        bodyColor: AppColors.lightTextPrimary,
+        displayColor: AppColors.lightTextPrimary,
+      ),
+      iconTheme: const IconThemeData(color: AppColors.lightTextPrimary),
+      appBarTheme: base.appBarTheme.copyWith(
+        iconTheme: const IconThemeData(color: AppColors.lightTextPrimary),
+        titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
+          color: AppColors.lightTextPrimary,
+        ),
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+      ),
+      dividerTheme: base.dividerTheme.copyWith(color: AppColors.lightDivider),
+      cardTheme: base.cardTheme.copyWith(color: Colors.white),
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        fillColor: AppColors.lightSurfaceHigh,
+        hintStyle: base.inputDecorationTheme.hintStyle?.copyWith(
+          color: AppColors.lightTextSecondary,
+        ),
+        labelStyle: const TextStyle(color: AppColors.lightTextSecondary),
+        prefixIconColor: AppColors.lightTextSecondary,
+      ),
+      bottomSheetTheme: base.bottomSheetTheme.copyWith(
+        backgroundColor: Colors.white,
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+      ),
+      popupMenuTheme: const PopupMenuThemeData(color: Colors.white),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(foregroundColor: AppColors.primary),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.lightSurfaceHigh,
+        selectedColor: AppColors.primary.withValues(alpha: .14),
+        labelStyle: const TextStyle(
+          color: AppColors.lightTextPrimary,
+          fontFamily: kFontFamily,
+          fontFamilyFallback: kFontFallback,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: AppColors.primary,
+          fontFamily: kFontFamily,
+          fontFamilyFallback: kFontFallback,
+        ),
+        checkmarkColor: AppColors.primary,
+        side: const BorderSide(color: AppColors.lightLine),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.surfaceHigh,
+        contentTextStyle: TextStyle(color: Colors.white),
+      ),
+    );
+  }
 
   static ThemeData get dark {
     final base = ThemeData.dark(useMaterial3: true);
@@ -87,6 +162,12 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSizes.cardRadius),
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: AppColors.textPrimary),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(foregroundColor: AppColors.textPrimary),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -138,6 +219,16 @@ class AppTheme {
         ),
       ),
       splashFactory: InkSparkle.splashFactory,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: GamePageTransitionsBuilder(),
+          TargetPlatform.windows: GamePageTransitionsBuilder(),
+          TargetPlatform.linux: GamePageTransitionsBuilder(),
+          TargetPlatform.iOS: GamePageTransitionsBuilder(),
+          TargetPlatform.macOS: GamePageTransitionsBuilder(),
+          TargetPlatform.fuchsia: GamePageTransitionsBuilder(),
+        },
+      ),
     );
   }
 

@@ -1,74 +1,263 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/appearance_controller.dart';
+import '../../core/theme/appearance_settings_screen.dart';
+import '../../core/api/api_exception.dart';
 import '../../data/mock_data.dart';
+import '../../data/chat_message_merge.dart';
 import '../../data/models.dart';
 import '../../data/room_realtime.dart';
 import '../../data/room_repository.dart';
+import '../../data/room_music_repository.dart';
 import '../../data/social_repository.dart';
 import '../../data/gift_repository.dart';
+import '../../data/wallet_repository.dart';
 import '../../data/game_request_repository.dart';
+import '../../data/room_active_games_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
+import '../../widgets/blurred_network_image.dart';
+import '../../widgets/image_crop_screen.dart';
 import '../auth/auth_controller.dart';
-import '../profile/public_profile_screen.dart';
+import '../messages/messages_screen.dart';
 import '../games/truth_or_dare_screen.dart';
 import '../games/spy_game_screen.dart';
 import '../games/room_pool_screen.dart';
 import '../games/ludo_screen.dart';
 import '../games/color_clash_screen.dart';
+import 'room_share_link.dart';
+import 'room_like_button.dart';
+import 'room_bubble.dart';
+import 'room_music_player.dart';
+import 'room_music_audio.dart';
+import 'room_music_sheet.dart';
+import 'room_background_picker.dart';
+import 'room_spectacle.dart';
+import 'room_effect_painter.dart';
+import 'room_dragon_effect.dart';
+import 'room_animal_effect.dart';
+import 'room_invite_sheet.dart';
+import 'room_active_games.dart';
+import 'room_pin_dialog.dart';
+import 'room_membership_invitation_dialog.dart';
+import 'room_profile_panel.dart';
+import 'room_seat_layout.dart';
+import 'room_settings_sheet.dart';
+import 'room_theme.dart';
+import 'room_wedding_stage.dart';
+import 'room_courtroom_stage.dart';
+import 'room_courtroom_roles_sheet.dart';
+import 'room_chat_filters.dart';
+import 'room_reward_burst.dart';
+import 'room_arrivals.dart';
+import 'room_effects_grid.dart';
+import 'room_seat_reaction.dart';
+import 'seat_microphone_badge.dart';
+import 'room_challenge_bar.dart';
+import '../../widgets/game_motion.dart';
+import '../../widgets/arcade_frame.dart';
 
-/// The voice room: nine seats, live chat, and the control bar.
+/// The voice room: configurable seats, live chat, and the control bar.
 ///
 /// Everything here is local state over mock data. The pieces that will need a
 /// backend are marked with `// SERVER:` so they are easy to find later.
 class RoomScreen extends StatefulWidget {
-  const RoomScreen({super.key, required this.room});
+  const RoomScreen({
+    super.key,
+    required this.room,
+    this.resumeMinimized = false,
+  });
 
   final Room room;
+  final bool resumeMinimized;
 
   @override
   State<RoomScreen> createState() => _RoomScreenState();
 }
 
-class _RoomScreenState extends State<RoomScreen> {
+class _RoomScreenState extends State<RoomScreen>
+    with RouteAware, WidgetsBindingObserver {
   static const _repo = MockRepository();
 
+  final _challengeKey = GlobalKey<RoomChallengeBarState>();
   final _chatController = TextEditingController();
+  final _chatFocusNode = FocusNode();
+  ModalRoute<dynamic>? _roomRoute;
   final _scrollController = ScrollController();
 
   late List<ChatMessage> _messages = RegExp(r'^\d{6}$').hasMatch(widget.room.id)
       ? const []
       : _repo.roomChat();
   bool _micOn = false;
-  bool _following = false;
+  bool _liked = false;
   bool _savingFavorite = false;
-  late Room _room = widget.room;
+  late final _roomState = ValueNotifier<Room>(
+    widget.room.copyWith(
+      seats: [
+        for (final seat in widget.room.seats)
+          seat.user?.isMe == true ? seat.copyWith(clearUser: true) : seat,
+      ],
+    ),
+  );
+  Room get _room => _roomState.value;
+  set _room(Room room) {
+    final previous = _roomState.value;
+    if (room.id == previous.id &&
+        room.musicRevision >= 0 &&
+        room.musicRevision < previous.musicRevision) {
+      room = room.copyWith(
+        music: previous.music,
+        clearMusic: previous.music == null,
+        musicRevision: previous.musicRevision,
+      );
+    }
+    _roomState.value = room;
+    final me = room.seats
+        .map((seat) => seat.user)
+        .whereType<AppUser>()
+        .where((user) => user.isMe)
+        .firstOrNull;
+    _micOn = me != null && !me.micMuted && !me.micLocked;
+  }
+
+  bool _seatLeaveDialogOpen = false;
+  bool _micRequestInFlight = false;
+  bool _speakerDialogOpen = false;
+  String? _lastSpeakerOffer;
   RoomRepository? _rooms;
   RoomRealtime? _realtime;
   bool _connected = false;
+  bool _dragonWarmed = false;
+  bool _entered = false;
   final Completer<bool> _joined = Completer<bool>();
   bool _seatRequestInFlight = false;
   LiveGift? _liveGift;
+  final _combos = GiftCombos();
+  int _chain = 1;
+  ChatMessage? _liveEffect;
   Timer? _giftTimer;
   RoomRewardStatus? _reward;
   Timer? _rewardTimer;
+  int _rewardBurstAmount = 0;
+  int _rewardBurstSequence = 0;
   Timer? _gameRequestTimer;
+  Timer? _activeGamesTimer;
+  List<RoomActiveGame> _activeGames = const [];
+  bool _activeGamesRefreshing = false;
+  String? _joiningGame;
   Timer? _messageRefreshTimer;
   Timer? _stateRefreshTimer;
-  bool _messageSending = false;
+  bool _messageRefreshing = false;
   bool _gameRequestDialogOpen = false;
   bool _welcomeShown = false;
+  bool _showMyEntrance = false;
+  bool _leaving = false;
+  bool _leaveDialogOpen = false;
+  bool _musicSheetOpen = false;
+  bool _pickingRoomAudio = false;
+  String? _dismissedYoutubeId;
+  Offset _youtubeOffset = const Offset(12, 96);
+  bool _allowPop = false;
+  bool _chatExpanded = false;
+  final _stageScrollController = ScrollController();
+  final _stageContentKey = GlobalKey();
+  final _controlBarKey = GlobalKey();
+  double? _stageContentHeight;
+  double? _controlBarHeight;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    roomBubbleRouteObserver.addListener(_onRoomRouteChanged);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_entered &&
+          !_pickingRoomAudio &&
+          _rooms != null &&
+          _room.seats.any((seat) => seat.user?.isMe == true)) {
+        unawaited(_releaseSeatOnBackground());
+      }
+    }
+  }
+
+  Future<void> _releaseSeatOnBackground() async {
+    try {
+      final room = await _rooms!.leaveSeat(_room.id);
+      if (mounted) setState(() => _room = room);
+    } catch (_) {
+      // A stale-seat timeout on the server remains the fallback if offline.
+    }
+  }
+
+  void _onRoomRouteChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _dismissChatFocus() {
+    _chatFocusNode.unfocus(disposition: UnfocusDisposition.scope);
+  }
+
+  void _pinStageToChat() {
+    if (_stageScrollController.hasClients &&
+        _stageScrollController.offset != 0) {
+      _stageScrollController.jumpTo(0);
+    }
+  }
+
+  @override
+  void didPushNext() => _dismissChatFocus();
+
+  @override
+  void didPopNext() => _dismissChatFocus();
+
+  void _measureRoomLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final stage = _stageContentKey.currentContext?.findRenderObject();
+      final controls = _controlBarKey.currentContext?.findRenderObject();
+      if (stage is! RenderBox || controls is! RenderBox) return;
+      final stageHeight = stage.size.height;
+      final controlsHeight = controls.size.height;
+      if ((_stageContentHeight == null ||
+              (stageHeight - _stageContentHeight!).abs() > .5) ||
+          (_controlBarHeight == null ||
+              (controlsHeight - _controlBarHeight!).abs() > .5)) {
+        setState(() {
+          _stageContentHeight = stageHeight;
+          _controlBarHeight = controlsHeight;
+        });
+      }
+    });
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_dragonWarmed) {
+      _dragonWarmed = true;
+      unawaited(RoomDragonEffect.warmUp(context));
+      unawaited(precacheImage(AnimalEffect.artwork, context));
+    }
+    final route = ModalRoute.of(context);
+    if (route != null && route != _roomRoute) {
+      roomMusicRouteObserver.unsubscribe(this);
+      _roomRoute = route;
+      roomMusicRouteObserver.subscribe(this, route);
+    }
     if (_connected) return;
     final auth = AuthScope.maybeOf(context);
     if (auth?.token == null || !RegExp(r'^\d{6}$').hasMatch(widget.room.id)) {
@@ -83,13 +272,43 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<bool> _join() async {
     try {
-      final room = await _rooms!.join(_room.id);
-      if (mounted) setState(() => _room = room);
+      final bubble = RoomBubbleScope.maybeOf(context);
+      final audio = RoomMusicAudioScope.maybeOf(context);
+      final minimized = bubble?.room;
+      final resume = widget.resumeMinimized || minimized?.id == _room.id;
+      final room = await _joinWithPin(resume: resume);
+      if (room == null) {
+        if (!_joined.isCompleted) _joined.complete(false);
+        if (mounted) _exitRoom(keepMusic: true);
+        return false;
+      }
+      if (minimized != null && minimized.id != _room.id) {
+        await _rooms!.leave(minimized.id);
+        bubble!.clear(roomId: minimized.id);
+        if (audio != null) unawaited(audio.stop());
+      }
+      if (resume) bubble?.clear(roomId: _room.id);
+      if (mounted) {
+        setState(() {
+          _room = room;
+          _entered = true;
+        });
+      }
       if (!_joined.isCompleted) _joined.complete(true);
       await _loadReward();
       final messages = await _rooms!.messages(_room.id);
-      if (mounted) setState(() => _messages = messages);
-      if (!_welcomeShown && mounted) unawaited(_showWelcomeOnce());
+      if (mounted) {
+        setState(() => _messages = mergeChatMessages(messages, _messages));
+      }
+      if (!_welcomeShown && mounted) {
+        unawaited(
+          _showWelcomeOnce().then((_) {
+            if (mounted && !resume && !_leaving) {
+              setState(() => _showMyEntrance = true);
+            }
+          }),
+        );
+      }
       _messageRefreshTimer ??= Timer.periodic(
         const Duration(seconds: 2),
         (_) => unawaited(_refreshMessages()),
@@ -98,28 +317,60 @@ class _RoomScreenState extends State<RoomScreen> {
         const Duration(seconds: 2),
         (_) => unawaited(_refreshRoomState()),
       );
+      unawaited(_refreshActiveGames());
+      _activeGamesTimer ??= Timer.periodic(
+        const Duration(seconds: 3),
+        (_) => unawaited(_refreshActiveGames()),
+      );
       await _realtime!.listen(
         _room.id,
         (room) {
-          if (!mounted) return;
+          if (!mounted || _leaving) return;
           if (_seatRequestInFlight || room.stateVersion <= _room.stateVersion) {
             return;
           }
-          if (room.isClosed) {
-            Navigator.of(context).maybePop();
+          if (_entered && !room.members.any((member) => member.isMe)) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(AppLocalizations.of(context).roomYouWereRemoved),
+              ),
+            );
+            _exitRoom();
+          } else if (room.isClosed) {
+            _exitRoom();
           } else {
-            setState(() => _room = room);
+            if (_room.music != null && room.music == null) {
+              final audio = RoomMusicAudioScope.maybeOf(context);
+              if (audio != null) unawaited(audio.stop());
+            }
+            setState(() => _room = room.copyWith(viewerState: _room));
+            unawaited(_refreshRoomState());
           }
+        },
+        onMusic: (snapshot) {
+          if (!mounted || _leaving || snapshot.revision < _room.musicRevision) {
+            return;
+          }
+          setState(
+            () => _room = _room.copyWith(
+              music: snapshot.music,
+              clearMusic: snapshot.music == null,
+              musicRevision: snapshot.revision,
+            ),
+          );
         },
         onMessage: (message) {
           if (mounted &&
+              (int.tryParse(message.id) ?? 0) >
+                  (_rooms?.chatAfterId[_room.id] ?? -1) &&
               (message.id.isEmpty ||
                   !_messages.any((item) => item.id == message.id))) {
             setState(() => _messages = [..._messages, message]);
+            if (message.isEffect) _showEffect(message);
+            if (message.isGift) _receiveGift(message);
           }
           _scrollToNewest();
         },
-        onGift: _showGift,
       );
       if (_isHost) {
         _gameRequestTimer ??= Timer.periodic(
@@ -129,18 +380,72 @@ class _RoomScreenState extends State<RoomScreen> {
         unawaited(_checkGameRequests());
       }
       return true;
-    } catch (_) {
-      // Keep the last known room visible if joining or realtime is unavailable.
+    } catch (error) {
       if (!_joined.isCompleted) _joined.complete(false);
+      if (mounted && !_entered) {
+        final l = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is ApiException &&
+                      error.kind == ApiErrorKind.tooManyRequests
+                  ? l.roomPinTooMany
+                  : l.errorNetwork,
+            ),
+          ),
+        );
+        _exitRoom(keepMusic: true);
+      }
       return false;
     }
   }
+
+  Future<Room?> _joinWithPin({required bool resume}) async {
+    String? pin;
+    final authId = AuthScope.of(context).publicId;
+    final style =
+        AppearanceScope.maybeOf(context)?.entrance ?? EntranceStyle.nova;
+    if (_room.requiresPin &&
+        authId != _room.hostId &&
+        !resume &&
+        !_room.members.any((member) => member.isMe)) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return null;
+      pin = await _promptForPin();
+      if (pin == null) return null;
+    }
+    while (mounted) {
+      try {
+        return await _rooms!.join(
+          _room.id,
+          asAudience: !resume,
+          pin: pin,
+          entranceStyle: style.name,
+        );
+      } on ApiException catch (error) {
+        if (error.errorFor('pin') == null) rethrow;
+        if (pin != null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppLocalizations.of(context).roomPinInvalid),
+            ),
+          );
+        }
+        pin = await _promptForPin();
+        if (pin == null) return null;
+      }
+    }
+    return null;
+  }
+
+  Future<String?> _promptForPin() =>
+      mounted ? showRoomPinDialog(context) : Future<String?>.value(null);
 
   Future<void> _loadFavorite() async {
     try {
       final rooms = await _rooms!.rooms(favorites: true);
       if (mounted && !_savingFavorite) {
-        setState(() => _following = rooms.any((room) => room.id == _room.id));
+        setState(() => _liked = rooms.any((room) => room.id == _room.id));
       }
     } catch (_) {
       /* Retry when reopening the room. */
@@ -148,13 +453,15 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _toggleFavorite() async {
-    if (_savingFavorite || _rooms == null) return;
+    if (_savingFavorite || _rooms == null || _isHost) return;
     _savingFavorite = true;
+    final wasLiked = _liked;
+    if (mounted) setState(() => _liked = !wasLiked);
     try {
-      await _rooms!.favorite(_room.id, !_following);
-      if (mounted) setState(() => _following = !_following);
+      await _rooms!.favorite(_room.id, !wasLiked);
     } catch (_) {
       if (mounted) {
+        setState(() => _liked = wasLiked);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
         );
@@ -177,6 +484,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> _showRoomInfo({bool welcome = false}) async {
     if (!mounted) return;
+    if (!welcome) return _showGroupInfo();
     final l = AppLocalizations.of(context);
     final image = _room.backgroundUrl ?? _room.imageUrl;
     await showGeneralDialog<void>(
@@ -196,8 +504,8 @@ class _RoomScreenState extends State<RoomScreen> {
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(sheetContext).height * .72,
               ),
-              decoration: const BoxDecoration(
-                color: AppColors.bgElevated,
+              decoration: BoxDecoration(
+                color: AppPalette.of(context).bgElevated,
                 borderRadius: BorderRadius.vertical(
                   bottom: Radius.circular(28),
                 ),
@@ -213,10 +521,10 @@ class _RoomScreenState extends State<RoomScreen> {
                       fit: StackFit.expand,
                       children: [
                         if (image != null)
-                          Image.network(
-                            image,
+                          BlurredNetworkImage(
+                            url: image,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const DecoratedBox(
+                            error: const DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: AppColors.heroGradient,
                               ),
@@ -228,14 +536,14 @@ class _RoomScreenState extends State<RoomScreen> {
                               gradient: AppColors.heroGradient,
                             ),
                           ),
-                        const DecoratedBox(
+                        DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                AppColors.bgElevated,
+                                AppPalette.of(context).bgElevated,
                               ],
                             ),
                           ),
@@ -283,8 +591,8 @@ class _RoomScreenState extends State<RoomScreen> {
                                 : _room.description!,
                             textDirection: directionOf(_room.description ?? ''),
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: AppPalette.of(context).textSecondary,
                               fontSize: 16,
                               height: 1.45,
                             ),
@@ -321,66 +629,846 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  Future<void> _showGroupInfo() async {
+    final l = AppLocalizations.of(context);
+    final room = _room;
+    var groupUsers = room.members;
+    if (_rooms != null) {
+      try {
+        groupUsers = await _rooms!.groupMembers(room.id);
+      } catch (_) {
+        // The current room occupants are still useful while offline.
+      }
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppPalette.of(context).bgElevated,
+      builder: (sheetContext) => ValueListenableBuilder<Room>(
+        valueListenable: _roomState,
+        builder: (_, room, _) => StatefulBuilder(
+          builder: (sheetContext, setSheetState) => SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * .76,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: room.imageUrl == null
+                                ? ColoredBox(
+                                    color: AppPalette.of(context).surfaceHigh,
+                                    child: Icon(Icons.graphic_eq_rounded),
+                                  )
+                                : BlurredNetworkImage(
+                                    url: room.imageUrl!,
+                                    fit: BoxFit.cover,
+                                    error: const Icon(Icons.graphic_eq_rounded),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                room.name,
+                                textDirection: directionOf(room.name),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(sheetContext)
+                                    .textTheme
+                                    .titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              InkWell(
+                                key: const ValueKey('room-info-id-copy'),
+                                onTap: _copyRoomId,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                  ),
+                                  child: Text(
+                                    l.roomIdLabel(room.numericId),
+                                    style: TextStyle(
+                                      color: AppPalette.of(context)
+                                          .textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l.roomMembers),
+                      trailing: Text(
+                        '${_room.groupMemberCount}/${_room.groupCapacity} ›',
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        unawaited(_showRoomMembers());
+                      },
+                    ),
+                    if (_isHost) ...[
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.favorite_rounded),
+                        title: Text(l.roomFavoriteUsers),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          unawaited(_showFavoriteUsers());
+                        },
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.shield_rounded),
+                        title: Text(l.roomRestrictedUsers),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          unawaited(_manageRoomBans());
+                        },
+                      ),
+                    ],
+                    SizedBox(
+                      height: 64,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: groupUsers.length.clamp(0, 8),
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (_, index) {
+                          final user = groupUsers[index];
+                          return InkWell(
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              unawaited(_showMemberProfile(user));
+                            },
+                            child: AvatarCircle(user: user, size: 48),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      l.roomDescription,
+                      style: Theme.of(sheetContext).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppPalette.of(context).surfaceHigh,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        (room.description ?? '').isEmpty
+                            ? l.roomNoDescription
+                            : room.description!,
+                        textDirection: directionOf(room.description ?? ''),
+                        style: TextStyle(
+                          color: AppPalette.of(context).textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (_room.isGroupMember ||
+                        _room.groupJoinRequestPending ||
+                        _room.groupInvitationPending ||
+                        _room.groupJoinRequestStatus == 'declined')
+                      Padding(
+                        key: const ValueKey('room-membership-status'),
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            _room.isGroupMember
+                                ? Icons.check_circle_outline_rounded
+                                : _room.groupJoinRequestStatus == 'declined'
+                                ? Icons.cancel_outlined
+                                : Icons.schedule_rounded,
+                          ),
+                          title: Text(l.roomMembershipStatus),
+                          subtitle: Text(
+                            _room.isGroupMember
+                                ? l.roomJoinRequestAccepted
+                                : _room.groupJoinRequestPending
+                                ? l.roomJoinRequestPending
+                                : _room.groupInvitationPending
+                                ? l.roomMembershipInviteTitle
+                                : l.roomJoinRequestDeclinedBody,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        if (!_isHost) ...[
+                          RoomLikeButton(
+                            liked: _liked,
+                            onPressed: _savingFavorite
+                                ? null
+                                : () async {
+                                    final update = _toggleFavorite();
+                                    setSheetState(() {});
+                                    await update;
+                                    if (sheetContext.mounted) {
+                                      setSheetState(() {});
+                                    }
+                                  },
+                            backgroundColor: AppPalette.of(sheetContext)
+                                .surfaceHigh,
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed:
+                                _room.isGroupMember ||
+                                    _room.groupJoinRequestPending ||
+                                    _rooms == null
+                                ? null
+                                : () async {
+                                    try {
+                                      if (_room.groupInvitationPending) {
+                                        final invitations = await _rooms!
+                                            .membershipInvitations();
+                                        final invitation = invitations
+                                            .where(
+                                              (item) => item.roomId == room.id,
+                                            )
+                                            .firstOrNull;
+                                        if (!mounted) return;
+                                        if (invitation != null) {
+                                          await showRoomMembershipInvitation(
+                                            context,
+                                            invitation,
+                                          );
+                                        }
+                                        final latest = await _rooms!.show(
+                                          room.id,
+                                        );
+                                        if (mounted) {
+                                          setState(() => _room = latest);
+                                        }
+                                        if (sheetContext.mounted) {
+                                          setSheetState(() {});
+                                        }
+                                        return;
+                                      }
+                                      final joined = await _rooms!.joinGroup(
+                                        room.id,
+                                      );
+                                      if (!mounted) return;
+                                      setState(() => _room = joined);
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(l.roomJoinRequestSent),
+                                        ),
+                                      );
+                                      if (sheetContext.mounted) {
+                                        setSheetState(() {});
+                                      }
+                                    } catch (_) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                              SnackBar(
+                                                content: Text(l.errorNetwork),
+                                              ),
+                                            );
+                                      }
+                                    }
+                                  },
+                            icon: Icon(
+                              _room.isGroupMember
+                                  ? Icons.check_rounded
+                                  : _room.groupJoinRequestPending
+                                  ? Icons.hourglass_top_rounded
+                                  : Icons.group_add_rounded,
+                            ),
+                            label: Text(
+                              _room.isGroupMember
+                                  ? l.roomJoined
+                                  : _room.groupJoinRequestPending
+                                  ? l.roomJoinRequestPending
+                                  : _room.groupInvitationPending
+                                  ? l.roomMembershipInviteTitle
+                                  : l.roomRequestMembership,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if ((_isHost || _isModerator) && _rooms != null) ...[
+                      const SizedBox(height: 12),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.how_to_reg_rounded),
+                        title: Text(l.roomJoinRequests),
+                        trailing: Text('${_room.groupJoinRequestCount} ›'),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          unawaited(_showGroupRequests());
+                        },
+                      ),
+                    ],
+                    if (_room.isGroupMember && !_isHost && _rooms != null) ...[
+                      const SizedBox(height: 12),
+                      ListTile(
+                        key: const ValueKey('room-leave-group'),
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(
+                          Icons.group_remove_rounded,
+                          color: AppColors.danger,
+                        ),
+                        title: Text(l.roomLeaveGroup),
+                        subtitle: Text(l.roomLeaveGroupBody),
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          unawaited(_confirmLeaveGroup());
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showRoomMembers() async {
+    final l = AppLocalizations.of(context);
+    var groupUsers = _room.members;
+    if (_rooms != null) {
+      try {
+        groupUsers = await _rooms!.groupMembers(_room.id);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppPalette.of(context).bgElevated,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * .7,
+          child: Column(
+            children: [
+              Text(
+                l.roomMembers,
+                style: Theme.of(sheetContext).textTheme.titleLarge,
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: groupUsers.length,
+                  itemBuilder: (_, index) {
+                    final user = groupUsers[index];
+                    return ListTile(
+                      leading: AvatarCircle(user: user, size: 40),
+                      title: Text(
+                        user.name,
+                        textDirection: directionOf(user.name),
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        unawaited(_showMemberProfile(user));
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showGroupRequests() async {
+    if (_rooms == null || !(_isHost || _isModerator)) return;
+    final l = AppLocalizations.of(context);
+    List<AppUser> pending;
+    try {
+      pending = await _rooms!.groupRequests(_room.id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.errorNetwork)));
+      }
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, refresh) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * .7,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l.roomJoinRequests,
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                if (pending.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(l.roomNoJoinRequests),
+                  )
+                else
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: pending.length,
+                      itemBuilder: (context, index) {
+                        final user = pending[index];
+                        return ListTile(
+                          leading: AvatarCircle(user: user, size: 42),
+                          title: Text(
+                            user.name,
+                            textDirection: directionOf(user.name),
+                          ),
+                          trailing: Wrap(
+                            spacing: 4,
+                            children: [
+                              IconButton(
+                                tooltip: l.socialDecline,
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () async {
+                                  try {
+                                    await _rooms!.respondGroupRequest(
+                                      _room.id,
+                                      user.id,
+                                      false,
+                                    );
+                                    pending.remove(user);
+                                    if (sheetContext.mounted) refresh(() {});
+                                  } catch (_) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(
+                                        this.context,
+                                      ).showSnackBar(
+                                        SnackBar(content: Text(l.errorNetwork)),
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                              IconButton(
+                                tooltip: l.socialAccept,
+                                icon: const Icon(
+                                  Icons.check_rounded,
+                                  color: AppColors.success,
+                                ),
+                                onPressed: () async {
+                                  try {
+                                    await _rooms!.respondGroupRequest(
+                                      _room.id,
+                                      user.id,
+                                      true,
+                                    );
+                                    pending.remove(user);
+                                    final latest = await _rooms!.show(_room.id);
+                                    if (mounted) setState(() => _room = latest);
+                                    if (sheetContext.mounted) refresh(() {});
+                                  } catch (_) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(
+                                        this.context,
+                                      ).showSnackBar(
+                                        SnackBar(content: Text(l.errorNetwork)),
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showMemberActions(AppUser user) async {
+    final auth = AuthScope.maybeOf(context);
+    if (user.isMe || auth?.publicId == user.id) {
+      await _showMemberProfile(user);
+      return;
+    }
+    _dismissChatFocus();
+    final l = AppLocalizations.of(context);
+    final social = auth?.token == null ? null : SocialRepository(auth!.api);
+    final profile = social
+        ?.profile(user.id, preview: true)
+        .then<SocialProfile?>(
+          (profile) => profile,
+          onError: (Object _, StackTrace _) => null,
+        );
+    final isPresent = _room.members.any((member) => member.id == user.id);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      requestFocus: false,
+      showDragHandle: true,
+      backgroundColor: AppPalette.of(context).bgElevated,
+      builder: (sheetContext) {
+        void choose(String action) => Navigator.pop(sheetContext, action);
+        return SafeArea(
+          child: ListView(
+            key: const ValueKey('room-member-actions'),
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                leading: AvatarCircle(user: user, size: 42),
+                title: Text(
+                  user.name,
+                  textDirection: directionOf(user.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (social != null)
+                FutureBuilder<SocialProfile?>(
+                  future: profile,
+                  builder: (context, snapshot) {
+                    final person = snapshot.data;
+                    if (person == null ||
+                        person.isBlocked ||
+                        person.blockedBy) {
+                      return const SizedBox.shrink();
+                    }
+                    final friendship = person.friendshipStatus;
+                    final label = switch (friendship) {
+                      'accepted' => l.socialAlreadyFriends,
+                      'pending' =>
+                        person.friendRequestDirection == 'received'
+                            ? l.socialRequestReceived
+                            : l.socialRequestPending,
+                      _ => l.socialAddFriend,
+                    };
+                    return ListTile(
+                      key: const ValueKey('room-member-add-friend'),
+                      leading: const Icon(Icons.person_add_alt_1_rounded),
+                      title: Text(label),
+                      onTap:
+                          snapshot.connectionState == ConnectionState.done &&
+                              friendship != 'accepted' &&
+                              friendship != 'pending'
+                          ? () => choose('friend')
+                          : null,
+                    );
+                  },
+                ),
+              if (isPresent)
+                ListTile(
+                  key: const ValueKey('room-member-gift'),
+                  leading: const Icon(Icons.card_giftcard_rounded),
+                  title: Text(l.giftSendTitle),
+                  onTap: () => choose('gift'),
+                ),
+              ListTile(
+                key: const ValueKey('room-member-profile'),
+                leading: const Icon(Icons.person_outline_rounded),
+                title: Text(l.roomViewProfile),
+                onTap: () => choose('profile'),
+              ),
+              if (_rooms != null &&
+                  isPresent &&
+                  (_isHost || _isModerator) &&
+                  !user.isHost)
+                ListTile(
+                  key: const ValueKey('room-member-remove'),
+                  leading: const Icon(
+                    Icons.person_remove_rounded,
+                    color: AppColors.danger,
+                  ),
+                  title: Text(l.roomRemoveMember),
+                  onTap: () => choose('remove'),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'friend':
+        var sent = false;
+        try {
+          await social!.sendFriendRequest(user.id);
+          sent = true;
+        } catch (_) {
+          // The connection may have changed while the menu was open.
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                sent ? l.socialRequestSent : l.socialRequestUnavailable,
+              ),
+            ),
+          );
+        }
+      case 'gift':
+        await _openGifts(recipientId: user.id);
+      case 'profile':
+        await _showMemberProfile(user);
+      case 'remove':
+        if (_isHost || _isModerator) await _removeRoomMember(user);
+    }
+  }
+
+  Future<void> _showMemberProfile(AppUser user) async {
+    final recipientId = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: AppPalette.of(context).bgElevated,
+      builder: (sheetContext) => RoomProfilePanel(
+        userId: user.id,
+        initialCompact: false,
+        onClose: () => Navigator.pop(sheetContext),
+        onGift: (id) => Navigator.pop(sheetContext, id),
+      ),
+    );
+    if (recipientId != null && mounted) {
+      await _openGifts(recipientId: recipientId);
+    }
+  }
+
+  Future<void> _showMessages() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: AppPalette.of(context).bgElevated,
+    builder: (sheetContext) => SizedBox(
+      height: MediaQuery.sizeOf(sheetContext).height * .82,
+      child: const MessagesScreen(),
+    ),
+  );
+
+  Future<void> _copyRoomId() async {
+    await Clipboard.setData(ClipboardData(text: _room.id));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).roomIdCopied)),
+      );
+    }
+  }
+
   Future<void> _moreMenu() async {
     final l = AppLocalizations.of(context);
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
+            if (AppearanceScope.maybeOf(context) != null)
+              ListTile(
+                key: const ValueKey('room-appearance'),
+                leading: const Icon(Icons.brightness_6_outlined),
+                title: Text(l.appearanceTitle),
+                onTap: () => Navigator.pop(sheetContext, 'appearance'),
+              ),
             ListTile(
               leading: const Icon(Icons.info_outline_rounded),
               title: Text(l.roomInformation),
               onTap: () => Navigator.pop(sheetContext, 'info'),
             ),
+            ListTile(
+              leading: const Icon(Icons.share_rounded),
+              title: Text(l.roomShareLink),
+              onTap: () => Navigator.pop(sheetContext, 'share'),
+            ),
+            if (_isHost || _isModerator)
+              ListTile(
+                leading: const Icon(Icons.emoji_events_outlined),
+                title: Text(l.roomBattleTitle),
+                onTap: () => Navigator.pop(sheetContext, 'challenge'),
+              ),
             if (_isHost)
               ListTile(
                 leading: const Icon(Icons.settings_rounded),
                 title: Text(l.roomSettingsTitle),
                 onTap: () => Navigator.pop(sheetContext, 'settings'),
               ),
-            if (!_isHost)
+            if (_isHost || _isModerator)
               ListTile(
-                leading: const Icon(
-                  Icons.logout_rounded,
-                  color: AppColors.danger,
-                ),
-                title: Text(l.roomLeaveRoom),
-                onTap: () => Navigator.pop(sheetContext, 'leave'),
+                leading: const Icon(Icons.manage_accounts_rounded),
+                title: Text(l.roomManageMembers),
+                onTap: () => Navigator.pop(sheetContext, 'members'),
               ),
+            if (_isHost || _isModerator)
+              ListTile(
+                leading: const Icon(Icons.person_off_outlined),
+                title: Text(l.roomRestrictedUsers),
+                onTap: () => Navigator.pop(sheetContext, 'restrictions'),
+              ),
+            if (_isHost || _isModerator)
+              ListTile(
+                leading: const Icon(Icons.pin_rounded),
+                title: Text(l.roomPinSettings),
+                subtitle: _room.requiresPin ? Text(l.roomPinProtected) : null,
+                onTap: () => Navigator.pop(sheetContext, 'pin'),
+              ),
+            ListTile(
+              leading: const Icon(
+                Icons.logout_rounded,
+                color: AppColors.danger,
+              ),
+              title: Text(l.roomLeaveRoom),
+              onTap: () => Navigator.pop(sheetContext, 'leave'),
+            ),
           ],
         ),
       ),
     );
     if (!mounted) return;
     if (action == 'info') await _showRoomInfo();
+    if (!mounted) return;
+    if (action == 'appearance') {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => const AppearanceSettingsScreen()),
+      );
+    }
+    if (action == 'share') {
+      await Clipboard.setData(
+        ClipboardData(text: RoomShareLink.forRoom(_room.id)),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.roomLinkCopied)));
+      }
+    }
+    if (action == 'challenge') await _challengeKey.currentState?.manage();
     if (action == 'settings') await _roomSettings();
-    if (action == 'leave') await _leaveRoom();
+    if (action == 'members') await _manageMembers();
+    if (action == 'restrictions') await _manageRoomBans();
+    if (action == 'pin') await _managePin();
+    if (action == 'leave') await _showExitChoices();
   }
 
-  Future<void> _changeRoomImage(String kind) async {
-    final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 88,
-    );
-    if (file == null || !mounted || _rooms == null) return;
+  Future<void> _manageMembers() async {
     final l = AppLocalizations.of(context);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(l.roomImageUploading)));
+    final user = await showModalBottomSheet<AppUser>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: FractionallySizedBox(
+          heightFactor: 0.65,
+          child: ListView(
+            children: [
+              ListTile(title: Text(l.roomManageMembers)),
+              for (final member in _room.members)
+                ListTile(
+                  leading: AvatarCircle(user: member, size: 38),
+                  title: Text(
+                    member.name,
+                    textDirection: directionOf(member.name),
+                  ),
+                  trailing: member.isHost || member.isMe
+                      ? null
+                      : const Icon(Icons.more_horiz_rounded),
+                  onTap: member.isHost || member.isMe
+                      ? null
+                      : () => Navigator.pop(sheetContext, member),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && user != null) await _waitingAction(user);
+  }
+
+  Future<void> _changeRoomImage(String kind, {bool inSettings = false}) async {
+    final choice = kind == 'background'
+        ? await showRoomBackgroundPicker(context)
+        : null;
+    if (kind == 'background' && choice == null) return;
+    final file = choice == null || choice.isCustom
+        ? await ImagePicker().pickImage(
+            source: ImageSource.gallery,
+            imageQuality: 88,
+            maxWidth: 3000,
+            maxHeight: 3000,
+          )
+        : null;
+    if (file == null && (choice == null || choice.isCustom)) return;
+    if (!mounted || _rooms == null) return;
+    final source = file == null ? null : await file.readAsBytes();
+    if (!mounted) return;
+    final cropped = file == null
+        ? null
+        : await cropImage(
+            context,
+            source!,
+            aspectRatio: kind == 'background' ? 16 / 9 : 1,
+          );
+    if (file != null && cropped == null) return;
+    if (!mounted) return;
+    final l = AppLocalizations.of(context);
+    if (!inSettings) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(l.roomImageUploading)));
+    }
     try {
       final room = await _rooms!.uploadRoomImage(
         _room.id,
-        await file.readAsBytes(),
-        file.name,
+        choice != null && !choice.isCustom
+            ? (await rootBundle.load(choice.assetPath!)).buffer.asUint8List()
+            : cropped!,
+        choice != null && !choice.isCustom ? choice.filename : 'room.png',
         kind,
       );
       if (mounted) {
         setState(() => _room = room);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l.roomImageUpdated)));
+        if (!inSettings) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l.roomImageUpdated)));
+        }
       }
     } catch (_) {
+      if (inSettings) rethrow;
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l.roomImageUploadFailed)));
@@ -389,30 +1477,135 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _refreshRoomState() async {
-    if (_rooms == null || _seatRequestInFlight || !mounted) return;
+    if (_rooms == null || _seatRequestInFlight || _leaving || !mounted) return;
     try {
-      final room = await _rooms!.show(_room.id);
-      if (!mounted || _seatRequestInFlight) return;
-      if (room.isClosed) {
-        Navigator.of(context).maybePop();
+      final state = await _rooms!.roomState(_room.id);
+      final room = state.room;
+      if (!mounted || _seatRequestInFlight || _leaving) return;
+      if (_entered && !room.members.any((member) => member.isMe)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).roomYouWereRemoved),
+          ),
+        );
+        _exitRoom();
+      } else if (room.isClosed) {
+        _exitRoom();
       } else if (room.stateVersion >= _room.stateVersion) {
+        if (_room.music != null && room.music == null) {
+          final audio = RoomMusicAudioScope.maybeOf(context);
+          if (audio != null) unawaited(audio.stop());
+        }
         setState(() => _room = room);
+        if (state.invitation case final offer?) {
+          unawaited(_showSpeakerInvitation(offer));
+        }
       }
     } catch (_) {}
   }
 
+  Future<void> _showSpeakerInvitation(RoomSpeakerInvitation offer) async {
+    if (_speakerDialogOpen ||
+        _lastSpeakerOffer == offer.token ||
+        _roomRoute?.isCurrent == false ||
+        !_entered ||
+        _leaving) {
+      return;
+    }
+    _speakerDialogOpen = true;
+    _lastSpeakerOffer = offer.token;
+    final roomId = _room.id;
+    final l = AppLocalizations.of(context);
+    _chatFocusNode.unfocus();
+    bool? accepted;
+    try {
+      accepted = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialog) => AlertDialog(
+          title: Text(l.roomSpeakerInviteTitle),
+          content: Text(l.roomSpeakerInviteBody(offer.invitedBy)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(l.roomSpeakerIgnore),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(l.roomSpeakerAccept),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || _leaving || _room.id != roomId) return;
+      if (accepted == true && _seatRequestInFlight) return;
+      if (accepted == true) _seatRequestInFlight = true;
+      try {
+        final updated = await _rooms!.respondToSpeakerInvitation(
+          roomId,
+          offer.token,
+          accepted == true,
+        );
+        if (mounted && !_leaving && accepted == true) {
+          setState(() {
+            _room = updated;
+            _micOn = false;
+          });
+        }
+      } finally {
+        if (accepted == true) _seatRequestInFlight = false;
+      }
+    } catch (_) {
+      if (mounted && accepted == true) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.roomSpeakerUnavailable)));
+      }
+    } finally {
+      _speakerDialogOpen = false;
+    }
+  }
+
   Future<void> _refreshMessages() async {
-    if (_rooms == null || _messageSending || !mounted) return;
+    if (_rooms == null || _messageRefreshing || !mounted) return;
+    _messageRefreshing = true;
     try {
       final messages = await _rooms!.messages(_room.id);
-      if (mounted) setState(() => _messages = messages);
-    } catch (_) {}
+      if (mounted) {
+        final knownIds = _messages.map((message) => message.id).toSet();
+        final newestEffect = messages
+            .where(
+              (message) => message.isEffect && !knownIds.contains(message.id),
+            )
+            .lastOrNull;
+        final freshGifts = messages
+            .where(
+              (message) => message.isGift && !knownIds.contains(message.id),
+            )
+            .toList();
+        setState(() => _messages = mergeChatMessages(messages, _messages));
+        if (newestEffect != null) _showEffect(newestEffect);
+        for (final gift in freshGifts) {
+          _receiveGift(gift);
+        }
+      }
+    } catch (_) {
+    } finally {
+      _messageRefreshing = false;
+    }
   }
 
   Future<void> _takeSeat(Seat seat) async {
-    if (_rooms == null || !seat.isOpen || _seatRequestInFlight) return;
+    if (_rooms == null || _seatRequestInFlight || _leaving) {
+      return;
+    }
     final joined = await _joined.future;
-    if (!mounted || !joined || !seat.isOpen || _seatRequestInFlight) return;
+    if (!mounted ||
+        !joined ||
+        !(seat.isOpen || (_isHost && seat.user == null)) ||
+        _seatRequestInFlight ||
+        _leaving) {
+      return;
+    }
     final previousRoom = _room;
     final knownMe = _room.seats
         .map((seat) => seat.user)
@@ -438,7 +1631,7 @@ class _RoomScreenState extends State<RoomScreen> {
           seats: _room.seats
               .map(
                 (current) => current.index == seat.index
-                    ? current.copyWith(user: me)
+                    ? current.copyWith(user: me.copyWith(micMuted: true))
                     : current.user?.isMe == true
                     ? current.copyWith(clearUser: true)
                     : current,
@@ -449,7 +1642,12 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     try {
       final room = await _rooms!.takeSeat(_room.id, seat.index);
-      if (mounted) setState(() => _room = room);
+      if (mounted) {
+        setState(() {
+          _room = room;
+          _micOn = false;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _room = previousRoom);
     } finally {
@@ -458,7 +1656,7 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _leaveSeat() async {
-    if (_seatRequestInFlight) return;
+    if (_seatRequestInFlight || _leaving) return;
     final occupied = _room.seats.any((seat) => seat.user?.isMe == true);
     if (!occupied) return;
     final previousRoom = _room;
@@ -495,20 +1693,72 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
-  Future<void> _seatAction(Seat seat) async {
+  Future<void> _confirmLeaveSeat() async {
+    if (_seatLeaveDialogOpen || _seatRequestInFlight || _leaving) return;
+    _dismissChatFocus();
+    _seatLeaveDialogOpen = true;
+    final l = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('room-leave-seat-confirm'),
+        title: Text(l.roomLeaveSeatConfirmTitle),
+        content: Text(l.roomLeaveSeatConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l.roomLeaveSeat),
+          ),
+        ],
+      ),
+    );
+    _seatLeaveDialogOpen = false;
+    if (confirmed == true && mounted) await _leaveSeat();
+  }
+
+  Future<void> _seatAction(Seat seat, {bool manage = false}) async {
     final isHost = _isHost;
     final canModerate = isHost || _isModerator;
-    if (!canModerate) {
-      return seat.user?.isMe == true ? _leaveSeat() : _takeSeat(seat);
+    if (seat.user?.isMe == true && (!manage || !canModerate)) {
+      return _confirmLeaveSeat();
     }
     final l = AppLocalizations.of(context);
+    final viewerId = AuthScope.maybeOf(context)?.publicId;
+    final isCourtSeat =
+        _room.roomType == 'courtroom' && seat.index <= courtroomRoles.length;
+    final isWeddingSeat = _room.roomType == 'wedding' && seat.index <= 2;
+    final assigned = isCourtSeat
+        ? _room.courtroomRoles[courtroomRoles[seat.index - 1]]
+        : isWeddingSeat
+        ? (seat.index == 1 ? _room.weddingGroom : _room.weddingBride)
+        : null;
+    final reserved =
+        (isCourtSeat || isWeddingSeat) &&
+        (assigned == null || assigned.id != viewerId);
+    if (!canModerate) {
+      if (reserved) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isCourtSeat ? l.roomCourtReserved : l.roomWeddingReserved,
+            ),
+          ),
+        );
+        return;
+      }
+      return _takeSeat(seat);
+    }
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (seat.user == null && !seat.locked)
+            if (seat.user == null && !reserved && (!seat.locked || isHost))
               ListTile(
                 leading: const Icon(Icons.event_seat_rounded),
                 title: Text(l.roomTakeSeat),
@@ -536,12 +1786,49 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
             if (seat.user != null && !seat.user!.isHost && !seat.user!.isMe)
               ListTile(
+                leading: const Icon(Icons.group_add_rounded),
+                title: Text(l.roomInviteMembership),
+                onTap: () => Navigator.pop(context, 'group-member'),
+              ),
+            if (seat.user != null && !seat.user!.isHost && !seat.user!.isMe)
+              ListTile(
                 leading: const Icon(
                   Icons.person_remove_rounded,
                   color: AppColors.danger,
                 ),
                 title: Text(l.roomRemoveMember),
                 onTap: () => Navigator.pop(context, 'remove'),
+              ),
+            if (seat.user != null &&
+                !seat.user!.isMe &&
+                !seat.user!.micMuted &&
+                (!seat.user!.isHost || isHost))
+              ListTile(
+                leading: const Icon(Icons.mic_off_rounded),
+                title: Text(l.roomMuteMember),
+                onTap: () => Navigator.pop(context, 'mute'),
+              ),
+            if (seat.user == null ||
+                (!seat.user!.isHost && !seat.user!.isModerator || isHost))
+              ListTile(
+                key: ValueKey('room-seat-mic-lock-${seat.index}'),
+                leading: Icon(
+                  seat.micLocked ? Icons.mic_rounded : Icons.mic_off_rounded,
+                ),
+                title: Text(
+                  seat.micLocked
+                      ? l.roomUnlockMicrophone
+                      : l.roomLockMicrophone,
+                ),
+                onTap: () => Navigator.pop(context, 'mic-lock'),
+              ),
+            if (isCourtSeat || isWeddingSeat)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(
+                  isCourtSeat ? l.roomCourtManage : l.roomWeddingManage,
+                ),
+                onTap: () => Navigator.pop(context, 'roles'),
               ),
             if (isHost && seat.user != null && !seat.user!.isHost)
               ListTile(
@@ -557,38 +1844,41 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
                 onTap: () => Navigator.pop(context, 'moderator'),
               ),
-            if (seat.user != null && !seat.user!.isHost && !seat.user!.isMe)
-              ListTile(
-                leading: const Icon(
-                  Icons.block_rounded,
-                  color: AppColors.danger,
-                ),
-                title: Text(l.roomBanMember),
-                onTap: () => Navigator.pop(context, 'ban'),
-              ),
           ],
         ),
       ),
     );
     if (!mounted || action == null) return;
     if (action == 'take') return _takeSeat(seat);
-    if (action == 'leave-seat') return _leaveSeat();
+    if (action == 'leave-seat') return _confirmLeaveSeat();
+    if (action == 'roles') {
+      return isCourtSeat ? _courtroomRoles() : _weddingRoles();
+    }
     if (action == 'profile') {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PublicProfileScreen(userId: seat.user!.id),
-        ),
-      );
+      await _showMemberProfile(seat.user!);
+      return;
+    }
+    if (action == 'remove' || action == 'ban') {
+      await _removeRoomMember(seat.user!);
       return;
     }
     try {
       final room = switch (action) {
+        'mic-lock' => await _rooms!.lockSeatMicrophone(
+          _room.id,
+          seat.index,
+          locked: !seat.micLocked,
+        ),
+        'group-member' => await _rooms!.grantGroupMembership(
+          _room.id,
+          seat.user!.id,
+        ),
         'lock' => await _rooms!.lockSeat(
           _room.id,
           seat.index,
           locked: !seat.locked,
         ),
-        'ban' => await _rooms!.banMember(_room.id, seat.user!.id),
+        'mute' => await _rooms!.muteSeat(_room.id, seat.index),
         'moderator' => await _rooms!.setModerator(
           _room.id,
           seat.user!.id,
@@ -597,175 +1887,467 @@ class _RoomScreenState extends State<RoomScreen> {
         _ => await _rooms!.removeMember(_room.id, seat.user!.id),
       };
       if (mounted) setState(() => _room = room);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.errorNetwork)));
+      }
+    }
   }
 
-  Future<void> _roomSettings() async {
-    final isHost = _isHost;
-    if (!isHost || _rooms == null) return;
+  bool get _isSeatedJudge =>
+      _room.roomType == 'courtroom' &&
+      _room.courtroomRoles['judge']?.id ==
+          AuthScope.maybeOf(context)?.publicId &&
+      _room.seats.any((seat) => seat.index == 1 && seat.user?.isMe == true);
+
+  Future<void> _waitingAction(AppUser user) async {
+    final canModerate = _isHost || _isModerator;
+    final canInvite =
+        !_room.seats.any((seat) => seat.user?.id == user.id) &&
+        (canModerate ||
+            (_isSeatedJudge &&
+                _room.courtroomRoles.values.any(
+                  (person) => person?.id == user.id,
+                )));
+    if ((!canModerate && !canInvite) ||
+        user.isHost ||
+        user.isMe ||
+        _rooms == null) {
+      return;
+    }
     final l = AppLocalizations.of(context);
-    final name = TextEditingController(text: _room.name);
-    final description = TextEditingController(text: _room.description ?? '');
-    var language = _room.language;
-    var tag = _room.tag.toLowerCase();
-    var locked = _room.isLocked;
-    final action = await showDialog<String>(
+    final action = await showModalBottomSheet<String>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(l.roomSettingsTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: name,
-                  maxLength: 80,
-                  decoration: InputDecoration(labelText: l.createRoomName),
-                ),
-                TextField(
-                  controller: description,
-                  maxLength: 300,
-                  maxLines: 3,
-                  decoration: InputDecoration(labelText: l.roomDescription),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: language,
-                  decoration: InputDecoration(labelText: l.createRoomLanguage),
-                  items: const [
-                    DropdownMenuItem(value: 'EN', child: Text('English')),
-                    DropdownMenuItem(value: 'AR', child: Text('العربية')),
-                  ],
-                  onChanged: (v) => setDialogState(() => language = v!),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: tag,
-                  decoration: InputDecoration(labelText: l.createRoomTopic),
-                  items:
-                      [
-                            ('chatting', l.createRoomTopicChatting),
-                            ('gaming', l.createRoomTopicGaming),
-                            ('music', l.createRoomTopicMusic),
-                            ('party', l.createRoomTopicParty),
-                          ]
-                          .map(
-                            (v) => DropdownMenuItem(
-                              value: v.$1,
-                              child: Text(v.$2),
-                            ),
-                          )
-                          .toList(),
-                  onChanged: (v) => setDialogState(() => tag = v!),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l.roomLockEntry),
-                  value: locked,
-                  onChanged: (v) => setDialogState(() => locked = v),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.image_rounded),
-                  title: Text(l.roomChooseImage),
-                  onTap: () => Navigator.pop(dialogContext, 'image'),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.wallpaper_rounded),
-                  title: Text(l.roomChooseBackground),
-                  onTap: () => Navigator.pop(dialogContext, 'background'),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.block_rounded),
-                  title: Text(l.roomBannedUsers),
-                  trailing: Icon(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? Icons.chevron_left_rounded
-                        : Icons.chevron_right_rounded,
-                  ),
-                  onTap: () => Navigator.pop(dialogContext, 'bans'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, 'close'),
-              child: Text(
-                l.roomCloseRoom,
-                style: const TextStyle(color: AppColors.danger),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (canInvite)
+              ListTile(
+                key: const ValueKey('room-invite-speaker'),
+                leading: const Icon(Icons.record_voice_over_outlined),
+                title: Text(l.roomInviteToSpeak),
+                onTap: () => Navigator.pop(sheetContext, 'invite-speaker'),
               ),
+            ListTile(
+              leading: const Icon(Icons.person_rounded),
+              title: Text(l.roomViewProfile),
+              onTap: () => Navigator.pop(sheetContext, 'profile'),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(l.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, 'save'),
-              child: Text(l.profileSave),
-            ),
+            if (_isHost)
+              ListTile(
+                leading: const Icon(Icons.shield_rounded),
+                title: Text(
+                  user.isModerator
+                      ? l.roomRemoveModerator
+                      : l.roomMakeModerator,
+                ),
+                onTap: () => Navigator.pop(sheetContext, 'moderator'),
+              ),
+            if (canModerate)
+              ListTile(
+                leading: const Icon(Icons.group_add_rounded),
+                title: Text(l.roomInviteMembership),
+                onTap: () => Navigator.pop(sheetContext, 'group-member'),
+              ),
+            if (canModerate)
+              ListTile(
+                leading: const Icon(
+                  Icons.person_remove_rounded,
+                  color: AppColors.danger,
+                ),
+                title: Text(l.roomRemoveMember),
+                onTap: () => Navigator.pop(sheetContext, 'remove'),
+              ),
           ],
         ),
       ),
     );
-    final roomName = name.text.trim();
-    final roomDescription = description.text.trim();
-    name.dispose();
-    description.dispose();
     if (!mounted || action == null) return;
-    if (action == 'bans') {
-      await _manageRoomBans();
+    if (action == 'profile') {
+      await _showMemberProfile(user);
       return;
     }
-    if (action == 'image' || action == 'background') {
-      await _changeRoomImage(action);
+    if (action == 'remove' || action == 'ban') {
+      await _removeRoomMember(user);
       return;
     }
-    if (action == 'close') {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(l.roomCloseConfirmTitle),
-          content: Text(l.roomCloseConfirmBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l.commonCancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l.roomCloseRoom),
-            ),
-          ],
-        ),
-      );
-      if (confirmed == true) {
-        await _rooms!.close(_room.id);
-        if (mounted) Navigator.of(context).pop();
+    try {
+      if (action == 'invite-speaker') {
+        await _rooms!.inviteSpeaker(_room.id, user.id);
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l.roomSpeakerInviteSent)));
+        }
+        return;
       }
-      return;
+      if (action == 'group-member') {
+        final room = await _rooms!.grantGroupMembership(_room.id, user.id);
+        if (mounted) {
+          setState(() => _room = room);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l.roomMembershipInviteSent)));
+        }
+        return;
+      }
+      final room = switch (action) {
+        'moderator' => await _rooms!.setModerator(
+          _room.id,
+          user.id,
+          !user.isModerator,
+        ),
+        _ => await _rooms!.removeMember(_room.id, user.id),
+      };
+      if (mounted) setState(() => _room = room);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              action == 'invite-speaker'
+                  ? l.roomSpeakerUnavailable
+                  : l.errorNetwork,
+            ),
+          ),
+        );
+      }
     }
-    if (roomName.length < 2) return;
-    final room = await _rooms!.updateSettings(
-      _room.id,
-      name: roomName,
-      language: language,
-      tag: tag,
-      isLocked: locked,
-      description: roomDescription,
-    );
-    if (mounted) setState(() => _room = room);
   }
 
-  Future<void> _leaveRoom() async {
+  Future<int?> _chooseRestrictionDuration({required bool includeInstant}) {
+    final l = AppLocalizations.of(context);
+    return showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(title: Text(l.roomKickDuration)),
+            for (final choice in [
+              if (includeInstant) (0, l.roomKickInstant),
+              (5, l.roomKickFiveMinutes),
+              (15, l.roomKickFifteenMinutes),
+              (60, l.roomKickHour),
+              (1440, l.roomKickDay),
+              (-1, l.roomBanPermanent),
+            ])
+              ListTile(
+                leading: const Icon(
+                  Icons.person_remove_rounded,
+                  color: AppColors.danger,
+                ),
+                title: Text(choice.$2),
+                onTap: () => Navigator.pop(sheetContext, choice.$1),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _removeRoomMember(AppUser user) async {
+    if (_rooms == null) return;
+    final l = AppLocalizations.of(context);
+    final minutes = await _chooseRestrictionDuration(includeInstant: true);
+    if (minutes == null || !mounted) return;
+    try {
+      final room = minutes < 0
+          ? await _rooms!.banMember(_room.id, user.id, permanent: true)
+          : await _rooms!.removeMember(
+              _room.id,
+              user.id,
+              durationMinutes: minutes,
+            );
+      if (mounted) setState(() => _room = room);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.errorNetwork)));
+      }
+    }
+  }
+
+  Future<void> _courtroomRoles() async {
+    if (_rooms == null || !(_isHost || _isModerator)) return;
+    final roles = await showCourtroomRolesSheet(context, room: _room);
+    if (roles == null || !mounted) return;
+    try {
+      final updated = await _rooms!.courtroomRoles(_room.id, roles);
+      if (mounted) setState(() => _room = updated);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorUnexpected)),
+        );
+      }
+    }
+  }
+
+  Future<void> _weddingRoles() async {
+    if (_rooms == null || !(_isHost || _isModerator)) return;
+    final l = AppLocalizations.of(context);
+    final members = _room.members;
+    var groom = members.any((u) => u.id == _room.weddingGroom?.id)
+        ? _room.weddingGroom?.id
+        : null;
+    var bride = members.any((u) => u.id == _room.weddingBride?.id)
+        ? _room.weddingBride?.id
+        : null;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppPalette.of(context).bgElevated,
+      builder: (sheet) => StatefulBuilder(
+        builder: (context, update) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l.roomWeddingManage,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l.roomWeddingHint,
+                  style: TextStyle(color: AppPalette.of(context).textSecondary),
+                ),
+                const SizedBox(height: 20),
+                for (final role in ['groom', 'bride'])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey(
+                        'wedding-role-$role-${role == 'groom' ? groom : bride}',
+                      ),
+                      initialValue: role == 'groom' ? groom ?? '' : bride ?? '',
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: role == 'groom'
+                            ? l.roomWeddingGroom
+                            : l.roomWeddingBride,
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: '',
+                          child: Text(l.roomWeddingUnassigned),
+                        ),
+                        for (final user in members)
+                          DropdownMenuItem(
+                            value: user.id,
+                            enabled:
+                                user.id != (role == 'groom' ? bride : groom),
+                            child: Text(
+                              user.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) => update(() {
+                        final selected = value == '' ? null : value;
+                        if (role == 'groom') {
+                          groom = selected;
+                        } else {
+                          bride = selected;
+                        }
+                      }),
+                    ),
+                  ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheet, true),
+                  child: Text(l.engagementSave),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    try {
+      final updated = await _rooms!.weddingRoles(
+        _room.id,
+        groomId: groom,
+        brideId: bride,
+      );
+      if (mounted) setState(() => _room = updated);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.errorUnexpected)));
+      }
+    }
+  }
+
+  Future<void> _roomSettings() async {
+    if (!_isHost || _rooms == null) return;
+    await showRoomSettingsSheet(
+      context,
+      room: _room,
+      rooms: _rooms!,
+      onSaved: (room) {
+        if (mounted) setState(() => _room = room);
+      },
+      onAction: (action) async {
+        if (action == 'pin') await _managePin(inSettings: true);
+        if (action == 'bans') await _manageRoomBans();
+        if (action == 'image' || action == 'background') {
+          await _changeRoomImage(action, inSettings: true);
+        }
+        if (action == 'close') await _closeRoom();
+        return _room;
+      },
+    );
+  }
+
+  Future<void> _managePin({bool inSettings = false}) async {
+    if (_rooms == null || !(_isHost || _isModerator)) return;
+    final l = AppLocalizations.of(context);
+    final pin = await showRoomPinDialog(
+      context,
+      management: true,
+      protected: _room.requiresPin,
+      loadCurrentPin: () => _rooms!.pinDetails(_room.id),
+    );
+    if (!mounted || pin == null) return;
+    try {
+      final room = await _rooms!.updatePin(
+        _room.id,
+        pin: pin.isEmpty ? null : pin,
+      );
+      if (!mounted) return;
+      setState(() => _room = room);
+      if (!inSettings) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(pin.isEmpty ? l.roomPinRemoved : l.roomPinSaved),
+          ),
+        );
+      }
+    } catch (_) {
+      if (inSettings) rethrow;
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.errorNetwork)));
+      }
+    }
+  }
+
+  void _exitRoom({bool keepMusic = false}) {
+    if (!mounted || _allowPop) return;
+    final audio = RoomMusicAudioScope.maybeOf(context);
+    if (!keepMusic && audio != null) unawaited(audio.stop());
+    setState(() => _allowPop = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  Future<void> _showExitChoices() async {
+    if (_leaving || _leaveDialogOpen || _seatRequestInFlight) return;
+    _leaveDialogOpen = true;
+    final l = AppLocalizations.of(context);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppPalette.of(context).bgElevated,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l.roomLeaveConfirmTitle,
+                style: Theme.of(sheetContext).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 22),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _ExitChoice(
+                        key: const ValueKey('room-exit-keep'),
+                        icon: Icons.bookmark_add_outlined,
+                        label: l.roomKeepGroup,
+                        description: l.roomKeepGroupBody,
+                        onTap: () => Navigator.pop(sheetContext, 'keep'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _ExitChoice(
+                        key: const ValueKey('room-exit-leave'),
+                        icon: Icons.logout_rounded,
+                        label: l.roomLeaveRoom,
+                        description: l.roomLeaveRoomKeepMembership,
+                        onTap: () => Navigator.pop(sheetContext, 'leave'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_isHost) ...[
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: () => Navigator.pop(sheetContext, 'close'),
+                  icon: const Icon(Icons.power_settings_new_rounded),
+                  label: Text(l.roomCloseRoom),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    _leaveDialogOpen = false;
+    if (!mounted) return;
+    if (action == 'keep') await _keepGroupAndExit();
+    if (action == 'leave') await _leaveRoom(confirm: false);
+    if (action == 'close') await _closeRoom();
+  }
+
+  Future<void> _keepGroupAndExit() async {
+    if (_leaving || _seatRequestInFlight) return;
+    if (_rooms == null) return _exitRoom(keepMusic: true);
+    setState(() => _leaving = true);
+    try {
+      if (!await _joined.future) throw StateError('Room join failed');
+      // Keeping a floating room does not follow it or grant group membership.
+      if (!mounted) return;
+      final bubble = RoomBubbleScope.maybeOf(context);
+      if (bubble == null) {
+        await _rooms!.leave(_room.id);
+      } else {
+        bubble.minimize(_room);
+      }
+      _exitRoom(keepMusic: true);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _leaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmLeaveGroup() async {
     final l = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(l.roomLeaveConfirmTitle),
-        content: Text(l.roomLeaveConfirmBody),
+        title: Text(l.roomLeaveGroup),
+        content: Text(l.roomLeaveGroupBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -773,25 +2355,125 @@ class _RoomScreenState extends State<RoomScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l.roomLeaveRoom),
+            child: Text(l.roomLeaveGroup),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await _leaveGroupAndExit();
+  }
+
+  Future<void> _leaveGroupAndExit() async {
+    if (_leaving || _seatRequestInFlight) return;
+    if (_rooms == null) return _exitRoom();
+    setState(() => _leaving = true);
+    try {
+      await _joined.future;
+      await _rooms!.leaveGroup(_room.id);
+      if (!mounted) return;
+      RoomBubbleScope.maybeOf(context)?.clear(roomId: _room.id);
+      _exitRoom();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _leaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).roomLeaveFailed)),
+        );
+      }
+    }
+  }
+
+  Future<void> _closeRoom() async {
+    if (!_isHost || _rooms == null || _leaving) return;
+    final l = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l.roomCloseConfirmTitle),
+        content: Text(l.roomCloseConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l.roomCloseRoom),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
+    setState(() => _leaving = true);
+    try {
+      await _rooms!.close(_room.id);
+      if (!mounted) return;
+      RoomBubbleScope.maybeOf(context)?.clear(roomId: _room.id);
+      _exitRoom();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _leaving = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.errorNetwork)));
+      }
+    }
+  }
+
+  Future<void> _leaveRoom({bool confirm = true}) async {
+    if (_leaving || _leaveDialogOpen || _seatRequestInFlight) return;
+    final l = AppLocalizations.of(context);
+    _leaveDialogOpen = confirm;
+    final confirmed =
+        !confirm ||
+        (await showDialog<bool>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: Text(l.roomLeaveConfirmTitle),
+                content: Text(
+                  _room.seats.any((seat) => seat.user?.isMe == true)
+                      ? l.roomLeaveConfirmBody
+                      : l.roomLeaveAudienceConfirmBody,
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: Text(l.commonCancel),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: Text(l.roomLeaveRoom),
+                  ),
+                ],
+              ),
+            ) ??
+            false);
+    _leaveDialogOpen = false;
+    if (confirmed != true || !mounted) return;
+    setState(() => _leaving = true);
     if (_rooms == null) {
-      Navigator.of(context).pop();
+      _exitRoom();
       return;
     }
     try {
+      // A late join response must not re-add us after a successful leave.
+      await _joined.future;
       await _rooms!.leave(_room.id);
-      if (mounted) Navigator.of(context).pop();
-    } catch (_) {}
+      if (!mounted) return;
+      RoomBubbleScope.maybeOf(context)?.clear(roomId: _room.id);
+      _exitRoom();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _leaving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).roomLeaveFailed)),
+        );
+      }
+    }
   }
 
   Future<void> _manageRoomBans() async {
     final l = AppLocalizations.of(context);
-    List<AppUser> users;
+    List<RoomRestriction> users;
     try {
       users = await _rooms!.bannedUsers(_room.id);
     } catch (_) {
@@ -802,11 +2484,14 @@ class _RoomScreenState extends State<RoomScreen> {
       context: context,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => SafeArea(
-          child: Material(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .75,
+            ),
+            child: ListView(
+              shrinkWrap: true,
               children: [
-                ListTile(title: Text(l.roomBannedUsers)),
+                ListTile(title: Text(l.roomRestrictedUsers)),
                 if (users.isEmpty)
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(
@@ -817,18 +2502,57 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                     child: Text(l.roomNoBannedUsers),
                   ),
-                for (final user in users)
+                for (final restriction in users)
                   ListTile(
-                    leading: AvatarCircle(user: user, size: 40),
+                    leading: AvatarCircle(user: restriction.user, size: 40),
                     title: Text(
-                      user.name,
-                      textDirection: directionOf(user.name),
+                      restriction.user.name,
+                      textDirection: directionOf(restriction.user.name),
                     ),
+                    subtitle: Text(
+                      restriction.expiresAt == null
+                          ? l.roomBanPermanent
+                          : l.roomRemovedUntil(
+                              '${MaterialLocalizations.of(context).formatShortDate(restriction.expiresAt!.toLocal())} '
+                              '${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(restriction.expiresAt!.toLocal()))}',
+                            ),
+                    ),
+                    onTap: () async {
+                      final duration = await _chooseRestrictionDuration(
+                        includeInstant: false,
+                      );
+                      if (duration == null ||
+                          !mounted ||
+                          !sheetContext.mounted) {
+                        return;
+                      }
+                      try {
+                        final room = await _rooms!.banMember(
+                          _room.id,
+                          restriction.user.id,
+                          durationMinutes: duration < 0 ? null : duration,
+                          permanent: duration < 0,
+                        );
+                        if (mounted) setState(() => _room = room);
+                        final updated = await _rooms!.bannedUsers(room.id);
+                        if (sheetContext.mounted) {
+                          setSheetState(() => users = updated);
+                        }
+                      } catch (_) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text(l.errorNetwork)),
+                          );
+                        }
+                      }
+                    },
                     trailing: TextButton(
                       onPressed: () async {
                         try {
-                          await _rooms!.unban(_room.id, user.id);
-                          setSheetState(() => users = [...users]..remove(user));
+                          await _rooms!.unban(_room.id, restriction.user.id);
+                          setSheetState(
+                            () => users = [...users]..remove(restriction),
+                          );
                         } catch (_) {}
                       },
                       child: Text(l.roomUnban),
@@ -842,31 +2566,103 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  Future<void> _showFavoriteUsers() async {
+    if (!_isHost || _rooms == null) return;
+    final l = AppLocalizations.of(context);
+    List<AppUser> users;
+    try {
+      users = await _rooms!.favoriteUsers(_room.id);
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * .75,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(title: Text(l.roomFavoriteUsers)),
+              if (users.isEmpty) ListTile(title: Text(l.roomNoFavoriteUsers)),
+              for (final user in users)
+                ListTile(
+                  leading: AvatarCircle(user: user, size: 40),
+                  title: Text(user.name, textDirection: directionOf(user.name)),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    unawaited(_showMemberProfile(user));
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _toggleMic() async {
+    if (_micRequestInFlight) return;
+    final me = _room.seats
+        .map((seat) => seat.user)
+        .whereType<AppUser>()
+        .where((user) => user.isMe)
+        .firstOrNull;
+    if (_rooms != null && (me == null || me.micLocked)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            me?.micLocked == true
+                ? AppLocalizations.of(context).roomMicrophoneLockedBody
+                : AppLocalizations.of(context).roomTakeSeatForMic,
+          ),
+        ),
+      );
+      return;
+    }
     final next = !_micOn;
     if (_rooms == null) {
       setState(() => _micOn = next);
       return;
     }
+    _micRequestInFlight = true;
     try {
       final room = await _rooms!.microphone(_room.id, muted: !next);
       if (mounted) {
         setState(() {
           _room = room;
-          _micOn = next;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    } finally {
+      _micRequestInFlight = false;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    roomMusicRouteObserver.unsubscribe(this);
+    roomBubbleRouteObserver.removeListener(_onRoomRouteChanged);
     unawaited(_realtime?.dispose());
     _chatController.dispose();
+    _roomState.dispose();
+    _chatFocusNode.dispose();
     _scrollController.dispose();
+    _stageScrollController.dispose();
     _giftTimer?.cancel();
     _rewardTimer?.cancel();
     _gameRequestTimer?.cancel();
+    _activeGamesTimer?.cancel();
     _messageRefreshTimer?.cancel();
     _stateRefreshTimer?.cancel();
     super.dispose();
@@ -896,16 +2692,11 @@ class _RoomScreenState extends State<RoomScreen> {
       );
       setState(() => _messages = [..._messages, pending]);
       _scrollToNewest();
-      _messageSending = true;
       try {
         final message = await _rooms!.sendMessage(_room.id, text);
         if (mounted) {
           setState(() {
-            final index = _messages.indexWhere(
-              (item) => identical(item, pending),
-            );
-            if (index < 0) return;
-            _messages = [..._messages]..[index] = message;
+            _messages = confirmChatMessage(_messages, pending, message);
           });
         }
       } catch (_) {
@@ -918,55 +2709,9 @@ class _RoomScreenState extends State<RoomScreen> {
           _chatController.text = text;
         }
         return;
-      } finally {
-        _messageSending = false;
       }
     }
     _scrollToNewest();
-  }
-
-  Future<void> _openChatComposer() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) => AnimatedPadding(
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _chatController,
-                  autofocus: true,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) {
-                    Navigator.pop(sheetContext);
-                    unawaited(_send());
-                  },
-                  decoration: InputDecoration(
-                    hintText: AppLocalizations.of(context).roomChatHint,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: () {
-                  Navigator.pop(sheetContext);
-                  unawaited(_send());
-                },
-                icon: const Icon(Icons.send_rounded),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   void _scrollToNewest() {
@@ -981,12 +2726,114 @@ class _RoomScreenState extends State<RoomScreen> {
     });
   }
 
-  void _showGift(LiveGift gift) {
+  void _receiveGift(ChatMessage message) {
+    final chain = _combos.record(message, DateTime.now());
+    if (chain > 0) _showGift(LiveGift.fromMessage(message), chain: chain);
+  }
+
+  void _showGift(LiveGift gift, {int chain = 1}) {
     _giftTimer?.cancel();
-    if (mounted) setState(() => _liveGift = gift);
+    if (mounted) {
+      setState(() {
+        _liveEffect = null;
+        _liveGift = gift;
+        _chain = chain;
+      });
+    }
+    final challenge = _challengeKey.currentState;
+    if (challenge != null) unawaited(challenge.load());
+    _giftTimer = Timer(
+      gift.animation == 'dragon'
+          ? RoomDragonEffect.duration
+          : const Duration(seconds: 4),
+      () {
+        if (mounted) {
+          setState(() {
+            _liveGift = null;
+            _liveEffect = null;
+          });
+        }
+      },
+    );
+  }
+
+  void _showEffect(ChatMessage message) {
+    _giftTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _liveGift = null;
+        _liveEffect = message;
+      });
+    }
     _giftTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _liveGift = null);
+      if (mounted) setState(() => _liveEffect = null);
     });
+  }
+
+  Future<void> _openSeatReaction() async {
+    if (!_room.seats.any((seat) => seat.user?.isMe == true)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).roomReactionTakeSeat),
+        ),
+      );
+      return;
+    }
+    _dismissChatFocus();
+    final emoji = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) =>
+          SeatReactionPicker(onSelected: (value) => Navigator.pop(ctx, value)),
+    );
+    if (emoji == null || !mounted || _rooms == null) return;
+    try {
+      final room = await _rooms!.react(_room.id, emoji);
+      if (mounted) setState(() => _room = room);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    }
+  }
+
+  Future<void> _sendRoomEffect(String effect) async {
+    if (!mounted) return;
+    try {
+      final message = _rooms == null
+          ? ChatMessage(
+              sender: MockRepository.me,
+              text: '',
+              effectId: effect,
+              effectEmoji: {
+                'confetti': '🎉',
+                'hearts': '💖',
+                'stars': '✨',
+                'fireworks': '🎆',
+                'aurora': '🌌',
+                'bubbles': '🫧',
+                'comets': '☄️',
+                'spotlight': '🔦',
+                'petals': '🌸',
+              }[effect],
+              isSystem: true,
+            )
+          : await _rooms!.sendEffect(_room.id, effect);
+      if (!mounted) return;
+      if (message.id.isEmpty ||
+          !_messages.any((item) => item.id == message.id)) {
+        setState(() => _messages = [..._messages, message]);
+      }
+      _scrollToNewest();
+      _showEffect(message);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    }
   }
 
   Future<void> _loadReward() async {
@@ -1007,8 +2854,17 @@ class _RoomScreenState extends State<RoomScreen> {
       if (!mounted) return;
       setState(() {
         _reward = reward;
+        if (reward.reward > 0 &&
+            gameMotionDuration(context, 1000) != Duration.zero) {
+          _rewardBurstAmount = reward.reward;
+          _rewardBurstSequence++;
+        }
         final balance = reward.balance;
         if (balance != null) {
+          WalletRepository.publishBalance(
+            AuthScope.of(context).publicId,
+            balance,
+          );
           _room = _room.copyWith(
             members: _room.members
                 .map((user) => user.isMe ? user.copyWith(coins: balance) : user)
@@ -1033,25 +2889,66 @@ class _RoomScreenState extends State<RoomScreen> {
     } catch (_) {}
   }
 
-  Future<void> _openGifts() async {
-    if (_rooms == null) return;
+  Future<void> _openGifts({String? recipientId}) async {
+    _dismissChatFocus();
+    if (_rooms == null) {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) => _GiftSheet(
+          gifts: const [],
+          recipients: _room.members,
+          balance: 0,
+          onSend: (_, _) async {},
+          onEffect: (effect) async {
+            Navigator.pop(ctx);
+            await _sendRoomEffect(effect);
+          },
+        ),
+      );
+      return;
+    }
+    await _joined.future;
+    if (!mounted) return;
     final auth = AuthScope.of(context);
-    final recipients = _room.members
-        .where((user) => user.id != auth.publicId)
-        .toList();
-    final gifts = await GiftRepository(auth.api).gifts();
+    final recipients = _room.members.toList();
+    final List<GiftItem> gifts;
+    final CoinWalletData wallet;
+    try {
+      final results = await Future.wait<Object>([
+        GiftRepository(auth.api).gifts(),
+        WalletRepository(auth.api).wallet(),
+      ]);
+      gifts = results[0] as List<GiftItem>;
+      wallet = results[1] as CoinWalletData;
+      WalletRepository.publishBalance(auth.publicId, wallet.balance);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => _GiftSheet(
         gifts: gifts,
+        onEffect: (effect) async {
+          Navigator.pop(sheetContext);
+          await _sendRoomEffect(effect);
+        },
+        balance: wallet.balance,
         recipients: recipients,
+        initialRecipientId: recipientId,
         onSend: (gift, recipient) async {
           final result = await GiftRepository(
             auth.api,
             currentUserId: auth.publicId,
           ).send(_room.id, gift.id, recipient.id);
+          WalletRepository.publishBalance(auth.publicId, result.senderBalance);
           if (sheetContext.mounted) Navigator.pop(sheetContext);
           if (mounted) {
             setState(() {
@@ -1070,20 +2967,28 @@ class _RoomScreenState extends State<RoomScreen> {
                     )
                     .toList(growable: false),
               );
-              if (result.roomMessage != null) {
+              if (result.roomMessage != null &&
+                  !_messages.any(
+                    (message) => message.id == result.roomMessage!.id,
+                  )) {
                 _messages = [..._messages, result.roomMessage!];
               }
             });
             _scrollToNewest();
-            _showGift(
-              LiveGift(
-                emoji: gift.emoji,
-                nameEn: gift.name,
-                nameAr: gift.name,
-                senderName: auth.name ?? '',
-                recipientName: recipient.name,
-              ),
-            );
+            if (result.roomMessage case final message?) {
+              _receiveGift(message);
+            } else {
+              _showGift(
+                LiveGift(
+                  emoji: gift.emoji,
+                  nameEn: gift.name,
+                  nameAr: gift.name,
+                  senderName: auth.name ?? '',
+                  recipientName: recipient.name,
+                  animation: gift.animation,
+                ),
+              );
+            }
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
@@ -1098,117 +3003,250 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   Future<void> _inviteFriends() async {
-    final l10n = AppLocalizations.of(context);
-    final social = SocialRepository(AuthScope.of(context).api);
-    final friends = await social.friends();
-    if (!mounted) return;
-    await showDialog<void>(
+    final auth = AuthScope.of(context);
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.socialInvite),
-        content: SizedBox(
-          width: 360,
-          child: friends.isEmpty
-              ? Text(l10n.socialEmptyFriends)
-              : ListView(
-                  shrinkWrap: true,
-                  children: friends
-                      .map(
-                        (friend) => ListTile(
-                          leading: AvatarCircle(user: friend, size: 42),
-                          title: Text(friend.name),
-                          trailing: const Icon(Icons.send_rounded),
-                          onTap: () async {
-                            await social.inviteToRoom(_room.id, friend.id);
-                            if (dialogContext.mounted) {
-                              Navigator.pop(dialogContext);
-                            }
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(l10n.socialInvited)),
-                              );
-                            }
-                          },
-                        ),
-                      )
-                      .toList(),
-                ),
-        ),
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppPalette.of(context).bgElevated,
+      builder: (_) => RoomInviteSheet(
+        room: _room,
+        api: auth.api,
+        currentUserId: auth.publicId,
       ),
     );
+  }
+
+  Future<RoomMusicSnapshot> _youtubeSnapshot() {
+    final auth = AuthScope.of(context);
+    return RoomMusicRepository(
+      auth.api,
+      currentUserId: auth.publicId,
+    ).snapshot(_room.id);
+  }
+
+  Future<RoomMusic?> _youtubeCommand(
+    String action,
+    int positionMs,
+    int revision,
+  ) async {
+    if (!_canManageMusic) return _room.music;
+    final auth = AuthScope.of(context);
+    try {
+      final updated =
+          await RoomMusicRepository(
+            auth.api,
+            currentUserId: auth.publicId,
+          ).control(
+            _room.id,
+            action,
+            positionMs: positionMs,
+            expectedRevision: revision,
+          );
+      if (mounted && updated.stateVersion >= _room.stateVersion) {
+        setState(() => _room = updated);
+      }
+      return updated.music;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).roomMusicUnavailable),
+          ),
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _openMusic() async {
+    final rooms = _rooms;
+    final auth = AuthScope.maybeOf(context);
+    if (rooms == null || auth?.token == null) return;
+    _dismissChatFocus();
+    setState(() => _musicSheetOpen = true);
+    await showModalBottomSheet<void>(
+      context: context,
+      requestFocus: false,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppPalette.of(context).bgElevated,
+      builder: (_) => RoomMusicSheet(
+        room: _room,
+        repository: RoomMusicRepository(
+          auth!.api,
+          currentUserId: auth.publicId,
+        ),
+        roomRepository: rooms,
+        isHost: _canManageMusic,
+        onPickingAudioChanged: (value) => _pickingRoomAudio = value,
+        onChanged: (room) {
+          if (mounted) setState(() => _room = room);
+        },
+      ),
+    );
+    if (mounted) {
+      _dismissChatFocus();
+      setState(() => _musicSheetOpen = false);
+    }
+  }
+
+  Future<void> _refreshActiveGames() async {
+    if (_activeGamesRefreshing || _leaving || _rooms == null || !mounted) {
+      return;
+    }
+    _activeGamesRefreshing = true;
+    try {
+      final repo = RoomActiveGamesRepository(AuthScope.of(context).api);
+      final games = await repo.list(_room.id);
+      if (mounted) setState(() => _activeGames = games);
+    } catch (_) {
+      // Keep the last confirmed game state across transient network failures.
+    } finally {
+      _activeGamesRefreshing = false;
+    }
+  }
+
+  Future<void> _joinActiveGame(RoomActiveGame game) async {
+    if (_joiningGame != null || !mounted) return;
+    setState(() => _joiningGame = game.game);
+    try {
+      await RoomActiveGamesRepository(AuthScope.of(context).api).join(game);
+      if (mounted) await _openActiveGame(game, joined: true);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).roomGameJoinFailed),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _joiningGame = null);
+      unawaited(_refreshActiveGames());
+    }
+  }
+
+  Future<void> _openActiveGame(
+    RoomActiveGame game, {
+    bool joined = false,
+  }) async {
+    if (!mounted) return;
+    final spectator = !joined && !game.isPlayer;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/games/${game.game}'),
+        builder: (_) => _gameScreen(game.game, spectatorOnly: spectator),
+      ),
+    );
+    unawaited(_refreshActiveGames());
   }
 
   Future<void> _openGames() async {
+    await _refreshActiveGames();
+    if (!mounted) return;
     final l = AppLocalizations.of(context);
-    final game = await showModalBottomSheet<String>(
+    final selection = await showModalBottomSheet<Object>(
       context: context,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Text('🕵️', style: TextStyle(fontSize: 30)),
-              title: Text(l.spyTitle),
-              onTap: () => Navigator.pop(context, 'spy'),
-            ),
-            ListTile(
-              leading: const Text('🎭', style: TextStyle(fontSize: 30)),
-              title: Text(l.truthDareTitle),
-              onTap: () => Navigator.pop(context, 'truth'),
-            ),
-            ListTile(
-              leading: const Text('🎱', style: TextStyle(fontSize: 30)),
-              title: Text(l.poolTitle),
-              onTap: () => Navigator.pop(context, 'pool'),
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.casino_rounded,
-                size: 30,
-                color: AppColors.gold,
-              ),
-              title: Text(l.ludoTitle),
-              onTap: () => Navigator.pop(context, 'ludo'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.style, color: AppColors.danger),
-              title: Text(l.cardsTitle),
-              onTap: () => Navigator.pop(context, 'cards'),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_activeGames.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      l.roomActiveGamesTitle,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ),
+                RoomActiveGames(
+                  games: _activeGames,
+                  busyGame: _joiningGame,
+                  onJoin: (game) => Navigator.pop(context, game),
+                  onOpen: (game) => Navigator.pop(context, game),
+                ),
+                const Divider(height: 24),
+              ],
+              if (!_isHost && !_isModerator)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    l.roomGamesManagersOnly,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (_isHost || _isModerator) ...[
+                ListTile(
+                  leading: const Text('🕵️', style: TextStyle(fontSize: 30)),
+                  title: Text(l.spyTitle),
+                  onTap: () => Navigator.pop(context, 'spy'),
+                ),
+                ListTile(
+                  leading: const Text('🎭', style: TextStyle(fontSize: 30)),
+                  title: Text(l.truthDareTitle),
+                  onTap: () => Navigator.pop(context, 'truth'),
+                ),
+                ListTile(
+                  leading: const Text('🎱', style: TextStyle(fontSize: 30)),
+                  title: Text(l.poolTitle),
+                  onTap: () => Navigator.pop(context, 'pool'),
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.casino_rounded,
+                    size: 30,
+                    color: AppColors.gold,
+                  ),
+                  title: Text(l.ludoTitle),
+                  onTap: () => Navigator.pop(context, 'ludo'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.style, color: AppColors.danger),
+                  title: Text(l.cardsTitle),
+                  onTap: () => Navigator.pop(context, 'cards'),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
-    if (!mounted || game == null) return;
-    if (!_isHost && _rooms != null) {
-      try {
-        final api = AuthScope.of(context).api;
-        final needsRequest =
-            (game != 'pool' && game != 'ludo' && game != 'cards') ||
-            (await api.get(
-                  '/rooms/${_room.id}/board-games/$game',
-                ))['session'] ==
-                null;
-        if (needsRequest) {
-          await GameRequestRepository(api)
-              .request(_room.id, game == 'truth' ? 'truth_or_dare' : game);
-        }
-      } catch (_) {
-        // The game lobby remains accessible if a request was already pending.
+    if (!mounted || selection == null) return;
+    if (selection is RoomActiveGame) {
+      if (selection.canJoin) {
+        await _joinActiveGame(selection);
+      } else {
+        await _openActiveGame(selection);
       }
+      return;
     }
+    if (selection is! String) return;
+    if (!_isHost && !_isModerator) return;
+    final game = selection;
     if (!mounted) return;
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => _gameScreen(game)));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/games/$game'),
+        builder: (_) => _gameScreen(game),
+      ),
+    );
   }
 
-  Widget _gameScreen(String game) => switch (game) {
-    'pool' => RoomPoolScreen(room: _room),
-    'ludo' => LudoScreen(room: _room),
-    'cards' => ColorClashScreen(room: _room),
-    'spy' => SpyGameScreen(room: _room),
-    _ => TruthOrDareScreen(room: _room),
-  };
+  Widget _gameScreen(String game, {bool spectatorOnly = false}) =>
+      switch (game) {
+        'pool' => RoomPoolScreen(room: _room, spectatorOnly: spectatorOnly),
+        'ludo' => LudoScreen(room: _room, spectatorOnly: spectatorOnly),
+        'cards' => ColorClashScreen(room: _room, spectatorOnly: spectatorOnly),
+        'spy' => SpyGameScreen(room: _room, spectatorOnly: spectatorOnly),
+        _ => TruthOrDareScreen(room: _room, spectatorOnly: spectatorOnly),
+      };
+
+  bool get _canManageMusic => _isHost || _isModerator;
 
   bool get _isHost => _room.members.any((user) => user.isMe && user.isHost);
   bool get _isModerator =>
@@ -1250,7 +3288,10 @@ class _RoomScreenState extends State<RoomScreen> {
         await repo.respond(request.id, accepted);
         if (accepted && mounted) {
           await Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => _gameScreen(request.game)),
+            MaterialPageRoute<void>(
+              settings: RouteSettings(name: '/games/${request.game}'),
+              builder: (_) => _gameScreen(request.game),
+            ),
           );
         }
       }
@@ -1263,115 +3304,561 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   Widget build(BuildContext context) {
     final room = _room;
-    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return _buildRoom(context, room);
+  }
 
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: AnimatedPadding(
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF3E334B), Color(0xFF141A26), AppColors.bg],
-              stops: [0, 0.45, 1],
-            ),
-          ),
-          child: SafeArea(
-            maintainBottomViewPadding: true,
-            child: Stack(
-              children: [
-                if (room.backgroundUrl != null)
-                  Positioned.fill(
-                    child: Image.network(
-                      room.backgroundUrl!,
-                      fit: BoxFit.cover,
-                    ),
+  Widget _buildRoom(BuildContext context, Room room) {
+    final keyboardOpen =
+        MediaQuery.viewInsetsOf(context).bottom > 0 && _chatFocusNode.hasFocus;
+
+    return PopScope(
+      canPop: _allowPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _entered) unawaited(_showExitChoices());
+      },
+      child: _rooms != null && !_entered
+          ? const Scaffold(
+              body: Center(child: Icon(Icons.meeting_room_outlined, size: 40)),
+            )
+          : Scaffold(
+              resizeToAvoidBottomInset: true,
+              body: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      AppPalette.of(context).light
+                          ? AppColors.lightSurfaceAlt
+                          : const Color(0xFF3E334B),
+                      AppPalette.of(context).light
+                          ? AppColors.lightSurfaceHigh
+                          : const Color(0xFF141A26),
+                      AppPalette.of(context).bg,
+                    ],
+                    stops: [0, 0.45, 1],
                   ),
-                Column(
-                  children: [
-                    keyboardOpen
-                        ? const SizedBox.shrink()
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _RoomHeader(
-                                room: room,
-                                following: _following,
-                                onFollow: () => unawaited(_toggleFavorite()),
-                                onInvite: _inviteFriends,
-                                onGame: _openGames,
-                              ),
-                              const SizedBox(height: 10),
-                              _RoomMetaPills(room: room),
-                              const SizedBox(height: 18),
-                              _SeatGrid(
-                                seats: room.seats,
-                                micOn: _micOn,
-                                onSeatTap: _seatAction,
-                              ),
-                              _WaitingParticipants(room: room),
-                              const SizedBox(height: 16),
-                            ],
-                          ),
-                    Expanded(
-                      child: _ChatPanel(
-                        messages: _messages,
-                        controller: _chatController,
-                        scrollController: _scrollController,
-                        onInputTap: _openChatComposer,
-                        onGift: _openGifts,
-                      ),
-                    ),
-                    keyboardOpen
-                        ? const SizedBox.shrink()
-                        : _ControlBar(
-                            micOn: _micOn,
-                            onToggleMic: _toggleMic,
-                            reward: _reward,
-                            onReward: _claimReward,
-                            onGame: _openGames,
-                            onMore: _moreMenu,
-                          ),
-                  ],
                 ),
-                if (_liveGift != null)
-                  Positioned.fill(
-                    child: _GiftCelebration(
-                      key: ValueKey(_liveGift),
-                      gift: _liveGift!,
-                    ),
+                child: SafeArea(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      _measureRoomLayout();
+                      // Reserve space for the control bar; keep the chat usable on
+                      // shorter screens and leave a visible part of the room above it.
+                      final controlHeight = _controlBarHeight ?? 62.0;
+                      final usableHeight =
+                          (constraints.maxHeight - controlHeight).clamp(
+                            0.0,
+                            double.infinity,
+                          );
+                      final minChatHeight = usableHeight.clamp(0.0, 156.0);
+                      // The seat grid and waiting strip share the stage above
+                      // chat. Keep space for them even when chat is expanded.
+                      final hasAudience = room.members.any(
+                        (member) => !room.seats.any(
+                          (seat) => seat.user?.id == member.id,
+                        ),
+                      );
+                      final stageFloor =
+                          roomSeatRows(room.seats.length, type: room.roomType) *
+                              (room.roomType == 'normal' ? 78.0 : 60.0) +
+                          (room.roomType == 'cinema'
+                              ? 260
+                              : room.roomType == 'wedding' ||
+                                    room.roomType == 'courtroom'
+                              ? 72
+                              : 0) +
+                          (hasAudience ? 42.0 : 12.0);
+                      final maxChatHeight = (usableHeight - stageFloor).clamp(
+                        minChatHeight,
+                        usableHeight,
+                      );
+                      final chatHeight = keyboardOpen
+                          ? constraints.maxHeight
+                          : _chatExpanded
+                          ? maxChatHeight
+                          : (usableHeight -
+                                    (_stageContentHeight ?? stageFloor + 110))
+                                .clamp(minChatHeight, maxChatHeight);
+                      return RoomMotion(
+                        child: Stack(
+                          children: [
+                            if (room.backgroundUrl != null)
+                              Positioned.fill(
+                                child: BlurredNetworkImage(
+                                  url: room.backgroundUrl!,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            if (room.backgroundUrl == null &&
+                                room.roomType == 'normal')
+                              Positioned.fill(
+                                child: Image.asset(
+                                  roomBackgroundPresets.first,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: RoomGlow(scene: room.roomType),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      AppPalette.of(context).light
+                                          ? Colors.white.withValues(alpha: .18)
+                                          : Colors.black.withValues(alpha: .34),
+                                      AppPalette.of(context).light
+                                          ? Colors.white.withValues(alpha: .28)
+                                          : Colors.black.withValues(alpha: .48),
+                                      AppPalette.of(context).bg.withValues(
+                                        alpha: AppPalette.of(context).light
+                                            ? .52
+                                            : .76,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (room.backgroundUrl == null &&
+                                room.roomType != 'normal')
+                              Positioned.fill(
+                                child: RoomThemeBackdrop(type: room.roomType),
+                              ),
+                            Column(
+                              children: [
+                                Expanded(
+                                  child: Offstage(
+                                    offstage: keyboardOpen,
+                                    child: SingleChildScrollView(
+                                      key: const PageStorageKey(
+                                        'room-stage-scroll',
+                                      ),
+                                      controller: _stageScrollController,
+                                      reverse: true,
+                                      child: Column(
+                                        key: _stageContentKey,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _RoomHeader(
+                                            key: const ValueKey('room-header'),
+                                            room: room,
+                                            liked: _liked,
+                                            canLike: !_isHost,
+                                            onMore: _moreMenu,
+                                            onLike: () =>
+                                                unawaited(_toggleFavorite()),
+                                            onInvite: _inviteFriends,
+                                            onMessages: _showMessages,
+                                            onInfo: _showGroupInfo,
+                                            onCopyId: _copyRoomId,
+                                            onLeave: _showExitChoices,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          _RoomMetaPills(room: room),
+                                          const SizedBox(height: 10),
+                                          if (room.roomType == 'cinema')
+                                            RoomCinemaScreen(
+                                              onChoose: _canManageMusic
+                                                  ? _openMusic
+                                                  : null,
+                                              player:
+                                                  room.music?.source ==
+                                                      'youtube'
+                                                  ? RoomMusicPlayer(
+                                                      key: ValueKey(
+                                                        'room-music-${room.music!.identity}',
+                                                      ),
+                                                      music: room.music!,
+                                                      visible:
+                                                          !keyboardOpen &&
+                                                          !_musicSheetOpen,
+                                                      inlineYoutube: true,
+                                                      refreshYoutube:
+                                                          _rooms == null
+                                                          ? null
+                                                          : _youtubeSnapshot,
+                                                      onYoutubeCommand:
+                                                          _canManageMusic &&
+                                                              _rooms != null
+                                                          ? _youtubeCommand
+                                                          : null,
+                                                    )
+                                                  : null,
+                                            ),
+                                          if (room.roomType == 'courtroom')
+                                            RoomCourtroomStage(
+                                              room: room,
+                                              onSeatTap: _seatAction,
+                                              onSeatHold: (seat) => _seatAction(
+                                                seat,
+                                                manage: true,
+                                              ),
+                                              onUserTap: _showMemberActions,
+                                              onManage: _isHost || _isModerator
+                                                  ? _courtroomRoles
+                                                  : null,
+                                              audience: _SeatGrid(
+                                                seats: room.seats
+                                                    .skip(courtroomRoles.length)
+                                                    .toList(),
+                                                roomType: 'courtroom',
+                                                micOn: _micOn,
+                                                onSeatTap: _seatAction,
+                                                onSeatHold: (seat) =>
+                                                    _seatAction(
+                                                      seat,
+                                                      manage: true,
+                                                    ),
+                                                onUserTap: _showMemberActions,
+                                              ),
+                                            )
+                                          else if (room.roomType == 'wedding')
+                                            RoomWeddingStage(
+                                              room: room,
+                                              onSeatTap: _seatAction,
+                                              onSeatHold: (seat) => _seatAction(
+                                                seat,
+                                                manage: true,
+                                              ),
+                                              onUserTap: _showMemberActions,
+                                              onManage: _isHost || _isModerator
+                                                  ? _weddingRoles
+                                                  : null,
+                                              guests: _SeatGrid(
+                                                seats: room.seats
+                                                    .skip(2)
+                                                    .toList(),
+                                                roomType: 'wedding',
+                                                micOn: _micOn,
+                                                onSeatTap: _seatAction,
+                                                onSeatHold: (seat) =>
+                                                    _seatAction(
+                                                      seat,
+                                                      manage: true,
+                                                    ),
+                                                onUserTap: _showMemberActions,
+                                              ),
+                                            )
+                                          else
+                                            _SeatGrid(
+                                              seats: room.seats,
+                                              roomType: room.roomType,
+                                              micOn: _micOn,
+                                              onSeatTap: _seatAction,
+                                              onSeatHold: (seat) => _seatAction(
+                                                seat,
+                                                manage: true,
+                                              ),
+                                              onUserTap: _showMemberActions,
+                                            ),
+                                          const SizedBox(height: 8),
+                                          _WaitingParticipants(
+                                            room: room,
+                                            onProfile: _showMemberActions,
+                                            onManage:
+                                                _isHost ||
+                                                    _isModerator ||
+                                                    _isSeatedJudge
+                                                ? _waitingAction
+                                                : null,
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                            ),
+                                            child: RoomChallengeBar(
+                                              key: _challengeKey,
+                                              room: room,
+                                              canManage:
+                                                  _isHost || _isModerator,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  height: chatHeight,
+                                  child: _ChatPanel(
+                                    messages: _messages,
+                                    participants: room.members,
+                                    controller: _chatController,
+                                    focusNode: _chatFocusNode,
+                                    scrollController: _scrollController,
+                                    onSend: () => unawaited(_send()),
+                                    onGift: _openGifts,
+                                    onProfile: _showMemberActions,
+                                    expanded: _chatExpanded,
+                                    onToggleExpand: keyboardOpen
+                                        ? null
+                                        : () {
+                                            _pinStageToChat();
+                                            setState(() {
+                                              _chatExpanded = !_chatExpanded;
+                                            });
+                                          },
+                                  ),
+                                ),
+                                if (room.music?.source == 'library')
+                                  RoomMusicPlayer(
+                                    key: ValueKey(
+                                      'room-music-${room.music!.identity}',
+                                    ),
+                                    music: room.music!,
+                                    visible: false,
+                                    audioEnabled:
+                                        !roomBubbleRouteObserver.isGameVisible,
+                                  ),
+                                Offstage(
+                                  offstage: keyboardOpen,
+                                  child: KeyedSubtree(
+                                    key: _controlBarKey,
+                                    child: _ControlBar(
+                                      micOn: _micOn,
+                                      micLocked: room.members.any(
+                                        (member) =>
+                                            member.isMe && member.micLocked,
+                                      ),
+                                      onToggleMic: _toggleMic,
+                                      reward: _reward,
+                                      onReward: _claimReward,
+                                      onGame: _openGames,
+                                      onMusic: _openMusic,
+                                      onEffects: () => unawaited(_openGifts()),
+                                      onReaction: _openSeatReaction,
+                                      onMore: _moreMenu,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (room.roomType != 'cinema' &&
+                                room.music?.source == 'youtube' &&
+                                _dismissedYoutubeId != room.music!.identity)
+                              PositionedDirectional(
+                                start: _youtubeOffset.dx.clamp(
+                                  0.0,
+                                  (constraints.maxWidth -
+                                          RoomYoutubeDock.playerWidth)
+                                      .clamp(0.0, double.infinity),
+                                ),
+                                top: _youtubeOffset.dy.clamp(
+                                  0.0,
+                                  (constraints.maxHeight -
+                                          RoomYoutubeDock.totalHeight)
+                                      .clamp(0.0, double.infinity),
+                                ),
+                                child: RoomMusicPlayer(
+                                  key: ValueKey(
+                                    'room-music-${room.music!.identity}',
+                                  ),
+                                  music: room.music!,
+                                  visible: !keyboardOpen && !_musicSheetOpen,
+                                  refreshYoutube: _rooms == null
+                                      ? null
+                                      : _youtubeSnapshot,
+                                  onYoutubeCommand:
+                                      _canManageMusic && _rooms != null
+                                      ? _youtubeCommand
+                                      : null,
+                                  onDismiss: () {
+                                    _dismissChatFocus();
+                                    setState(
+                                      () => _dismissedYoutubeId =
+                                          room.music!.identity,
+                                    );
+                                  },
+                                  onDrag: (details) => setState(() {
+                                    final delta = details.delta;
+                                    final direction = Directionality.of(
+                                      context,
+                                    );
+                                    _youtubeOffset = Offset(
+                                      (_youtubeOffset.dx +
+                                              (direction == TextDirection.rtl
+                                                  ? -delta.dx
+                                                  : delta.dx))
+                                          .clamp(
+                                            0.0,
+                                            (constraints.maxWidth -
+                                                    RoomYoutubeDock.playerWidth)
+                                                .clamp(0.0, double.infinity),
+                                          ),
+                                      (_youtubeOffset.dy + delta.dy).clamp(
+                                        0.0,
+                                        (constraints.maxHeight -
+                                                RoomYoutubeDock.totalHeight)
+                                            .clamp(0.0, double.infinity),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ),
+                            if (room.roomType != 'cinema' &&
+                                room.music?.source == 'youtube' &&
+                                !keyboardOpen &&
+                                !_musicSheetOpen &&
+                                _dismissedYoutubeId == room.music!.identity)
+                              PositionedDirectional(
+                                end: 12,
+                                top: 72,
+                                child: IconButton.filledTonal(
+                                  key: const ValueKey(
+                                    'room-music-youtube-restore',
+                                  ),
+                                  icon: const Icon(
+                                    Icons.ondemand_video_rounded,
+                                  ),
+                                  tooltip: AppLocalizations.of(context)
+                                      .roomMusicReopenPlayer,
+                                  onPressed: () => setState(
+                                    () => _dismissedYoutubeId = null,
+                                  ),
+                                ),
+                              ),
+                            Positioned(
+                              key: const ValueKey('room-arrivals'),
+                              left: 8,
+                              right: 8,
+                              top: 38,
+                              child: RoomArrivals(
+                                members: room.members,
+                                showSelf: _showMyEntrance,
+                                visible:
+                                    _entered &&
+                                    !_leaving &&
+                                    !keyboardOpen &&
+                                    _liveGift == null &&
+                                    _liveEffect == null &&
+                                    _rewardBurstAmount == 0,
+                              ),
+                            ),
+                            if (_rewardBurstAmount > 0)
+                              Positioned.fill(
+                                child: RoomRewardBurst(
+                                  key: ValueKey(
+                                    'reward-burst-$_rewardBurstSequence',
+                                  ),
+                                  amount: _rewardBurstAmount,
+                                  onComplete: () {
+                                    if (mounted) {
+                                      setState(() => _rewardBurstAmount = 0);
+                                    }
+                                  },
+                                ),
+                              ),
+                            if (_liveGift != null || _liveEffect != null)
+                              Positioned.fill(
+                                child: _GiftCelebration(
+                                  key: ValueKey(_liveGift ?? _liveEffect),
+                                  gift: _liveGift,
+                                  chain: _chain,
+                                  effect: _liveEffect,
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-              ],
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
 
 // ---------------------------------------------------------------- header
 
+class _ExitChoice extends StatelessWidget {
+  const _ExitChoice({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.description,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final String description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppPalette.of(context).surfaceHigh,
+    borderRadius: BorderRadius.circular(18),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 30,
+              backgroundColor: AppPalette.of(context).surface,
+              child: Icon(
+                icon,
+                color: AppPalette.of(context).textPrimary,
+                size: 28,
+              ),
+            ),
+            const SizedBox(height: 9),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                color: AppPalette.of(context).textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _RoomHeader extends StatelessWidget {
   const _RoomHeader({
+    super.key,
     required this.room,
-    required this.following,
-    required this.onFollow,
+    required this.liked,
+    required this.canLike,
+    required this.onMore,
+    required this.onLike,
     required this.onInvite,
-    required this.onGame,
+    required this.onMessages,
+    required this.onInfo,
+    required this.onCopyId,
+    required this.onLeave,
   });
 
   final Room room;
-  final bool following;
-  final VoidCallback onFollow;
+  final bool liked;
+  final bool canLike;
+  final VoidCallback onMore;
+  final VoidCallback onLike;
   final VoidCallback onInvite;
-  final VoidCallback onGame;
+  final VoidCallback onMessages;
+  final VoidCallback onInfo;
+  final VoidCallback onCopyId;
+  final VoidCallback onLeave;
 
   @override
   Widget build(BuildContext context) {
@@ -1386,65 +3873,100 @@ class _RoomHeader extends StatelessWidget {
         children: [
           CircleIconButton(
             icon: Icons.keyboard_arrow_down_rounded,
-            background: Colors.white.withValues(alpha: 0.10),
-            onTap: () => Navigator.of(context).maybePop(),
+            background: (AppPalette.of(context).light
+                ? AppPalette.of(context).surface.withValues(alpha: .85)
+                : Colors.white.withValues(alpha: 0.10)),
+            onTap: onLeave,
           ),
           Expanded(
-            child: Column(
-              children: [
-                Text(
-                  room.name,
-                  textDirection: directionOf(room.name),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: kFontFamily,
-                    fontFamilyFallback: kFontFallback,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+            child: InkWell(
+              onTap: onInfo,
+              child: Column(
+                children: [
+                  Text(
+                    room.name,
+                    textDirection: directionOf(room.name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: kFontFamily,
+                      fontFamilyFallback: kFontFallback,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppPalette.of(context).textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      AppLocalizations.of(context).roomIdLabel(room.numericId),
-                      style: const TextStyle(
-                        fontFamily: kFontFamily,
-                        fontFamilyFallback: kFontFallback,
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
+                  const SizedBox(height: 2),
+                  InkWell(
+                    key: const ValueKey('room-id-copy'),
+                    onTap: onCopyId,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              AppLocalizations.of(context)
+                                  .roomIdLabel(room.numericId),
+                              textDirection: directionOf(
+                                AppLocalizations.of(context)
+                                    .roomIdLabel(room.numericId),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppPalette.of(context).textSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.copy_rounded,
+                            size: 11,
+                            color: AppPalette.of(context).textSecondary,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.copy_rounded,
-                      size: 11,
-                      color: AppColors.textSecondary,
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
           ),
-          CircleIconButton(
-            icon: following
-                ? Icons.favorite_rounded
-                : Icons.favorite_border_rounded,
-            background: following
-                ? AppColors.primary
-                : Colors.white.withValues(alpha: 0.10),
-            size: 36,
-            onTap: onFollow,
+          if (canLike)
+            RoomLikeButton(
+              liked: liked,
+              onPressed: onLike,
+              size: 36,
+              backgroundColor: AppPalette.of(context).light
+                  ? AppPalette.of(context).surface.withValues(alpha: .85)
+                  : Colors.white.withValues(alpha: .10),
+            ),
+          const SizedBox(width: 6),
+          Tooltip(
+            message: AppLocalizations.of(context).roomControlMore,
+            child: CircleIconButton(
+              icon: Icons.more_horiz_rounded,
+              size: 36,
+              onTap: onMore,
+            ),
           ),
           const SizedBox(width: 6),
-          CircleIconButton(
-            icon: Icons.casino_rounded,
-            background: Colors.white.withValues(alpha: 0.10),
-            size: 36,
-            onTap: onGame,
+          Tooltip(
+            message: AppLocalizations.of(context).messagesTitle,
+            child: CircleIconButton(
+              icon: Icons.chat_bubble_outline_rounded,
+              background: (AppPalette.of(context).light
+                  ? AppPalette.of(context).surface.withValues(alpha: .85)
+                  : Colors.white.withValues(alpha: 0.10)),
+              size: 36,
+              onTap: onMessages,
+            ),
           ),
           const SizedBox(width: 6),
           CircleIconButton(
@@ -1460,8 +3982,15 @@ class _RoomHeader extends StatelessWidget {
 }
 
 class _GiftCelebration extends StatefulWidget {
-  const _GiftCelebration({super.key, required this.gift});
-  final LiveGift gift;
+  const _GiftCelebration({
+    super.key,
+    this.gift,
+    this.effect,
+    required this.chain,
+  });
+  final int chain;
+  final LiveGift? gift;
+  final ChatMessage? effect;
 
   @override
   State<_GiftCelebration> createState() => _GiftCelebrationState();
@@ -1471,7 +4000,9 @@ class _GiftCelebrationState extends State<_GiftCelebration>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 4),
+    duration: widget.gift?.animation == 'dragon'
+        ? RoomDragonEffect.duration
+        : const Duration(seconds: 4),
   )..forward();
 
   static const _particles = <(double, double, double)>[
@@ -1490,6 +4021,16 @@ class _GiftCelebrationState extends State<_GiftCelebration>
     (.02, .82, 30),
     (.48, .68, 40),
     (.82, .55, 28),
+    (-.76, -.47, 34),
+    (-.38, -.34, 42),
+    (.08, -.52, 32),
+    (.45, -.28, 40),
+    (.78, -.08, 34),
+    (-.74, .32, 30),
+    (-.30, .45, 36),
+    (.21, .25, 44),
+    (.63, .42, 34),
+    (.04, -.12, 38),
   ];
 
   @override
@@ -1502,8 +4043,17 @@ class _GiftCelebrationState extends State<_GiftCelebration>
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final gift = widget.gift;
-    final name = gift.name(Localizations.localeOf(context).languageCode);
-    final label = l.giftLive(gift.senderName, name, gift.recipientName);
+    final effect = widget.effect;
+    final dragon = gift?.animation == 'dragon';
+    final animal = AnimalGift.parse(gift?.animation);
+    final emoji = effect?.effectEmoji ?? gift?.emoji ?? '✨';
+    final label = effect != null
+        ? l.roomEffectAnnouncement(effect.sender?.name ?? '', emoji)
+        : l.giftLive(
+            gift!.senderName,
+            gift.name(Localizations.localeOf(context).languageCode),
+            gift.recipientName,
+          );
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: _controller,
@@ -1520,19 +4070,99 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                 Positioned.fill(
                   child: ColoredBox(color: Colors.black.withValues(alpha: .28)),
                 ),
-                for (var i = 0; i < _particles.length; i++)
-                  Align(
-                    alignment: Alignment(
-                      _particles[i].$1,
-                      _particles[i].$2 - progress * .18,
+                if (animal != null)
+                  Positioned.fill(
+                    child: AnimalEffect(
+                      key: ValueKey('room-${animal.name}-animation'),
+                      animal: animal,
+                      progress: progress,
                     ),
-                    child: Transform.scale(
-                      scale: Curves.easeOutBack.transform(
-                        ((progress - i * .018) / .30).clamp(0.0, 1.0),
+                  ),
+                if (dragon)
+                  Positioned.fill(
+                    child: RoomDragonEffect(
+                      key: const ValueKey('room-dragon-animation'),
+                      progress: progress,
+                    ),
+                  ),
+                if (effect != null &&
+                    const {
+                      'fireworks',
+                      'aurora',
+                      'bubbles',
+                      'comets',
+                      'spotlight',
+                      'petals',
+                    }.contains(effect.effectId))
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: RoomEffectPainter(effect.effectId!, progress),
+                    ),
+                  ),
+                if (!dragon &&
+                    animal == null &&
+                    (effect == null ||
+                        !const {
+                          'fireworks',
+                          'aurora',
+                          'bubbles',
+                          'comets',
+                          'spotlight',
+                          'petals',
+                        }.contains(effect.effectId)))
+                  for (var i = 0; i < _particles.length; i++)
+                    Align(
+                      alignment: Alignment(
+                        _particles[i].$1,
+                        _particles[i].$2 - progress * .18,
                       ),
-                      child: Text(
-                        gift.emoji,
-                        style: TextStyle(fontSize: _particles[i].$3),
+                      child: Transform.scale(
+                        scale: Curves.easeOutBack.transform(
+                          ((progress - i * .018) / .30).clamp(0.0, 1.0),
+                        ),
+                        child: Text(
+                          emoji,
+                          style: TextStyle(fontSize: _particles[i].$3),
+                        ),
+                      ),
+                    ),
+                if (gift != null &&
+                    widget.chain >= 5 &&
+                    gameMotionDuration(context, 1) != Duration.zero)
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: PrizeBurst(
+                        (progress * 2).clamp(0.0, 1.0),
+                        GiftCombos.tier(widget.chain),
+                      ),
+                    ),
+                  ),
+                if (gift != null && !dragon && animal == null)
+                  Align(
+                    alignment: const Alignment(0, -.05),
+                    child: Transform.scale(
+                      scale: entrance * (1 + .08 * (1 - progress)),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.gold.withValues(alpha: .16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.gold.withValues(
+                                alpha: .75 * fade,
+                              ),
+                              blurRadius: 60,
+                              spreadRadius: 18,
+                            ),
+                          ],
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 100),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1561,7 +4191,9 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                         ],
                       ),
                       child: Text(
-                        label,
+                        gift != null && widget.chain > 1
+                            ? '$label  ×${widget.chain}'
+                            : label,
                         textAlign: TextAlign.center,
                         textDirection: directionOf(label),
                         style: const TextStyle(
@@ -1595,9 +4227,17 @@ class _RoomMetaPills extends StatelessWidget {
         CountPill(
           // The tag is data, but the only value the mock produces is the
           // "chatting" state, so it is rendered from the catalogue for now.
-          label: AppLocalizations.of(context).roomTagChatting,
-          background: Colors.white.withValues(alpha: 0.10),
-          foreground: AppColors.textPrimary,
+          label: room.roomType == 'wedding'
+              ? AppLocalizations.of(context).roomTypeWedding
+              : room.roomType == 'cinema'
+              ? AppLocalizations.of(context).roomTypeCinema
+              : room.roomType == 'courtroom'
+              ? AppLocalizations.of(context).roomTypeCourtroom
+              : AppLocalizations.of(context).roomTagChatting,
+          background: (AppPalette.of(context).light
+              ? AppPalette.of(context).surface.withValues(alpha: .85)
+              : Colors.white.withValues(alpha: 0.10)),
+          foreground: AppPalette.of(context).textPrimary,
         ),
         const SizedBox(width: 8),
         CountPill(
@@ -1611,7 +4251,7 @@ class _RoomMetaPills extends StatelessWidget {
           label: '${room.memberCount}',
           icon: Icons.people_rounded,
           background: Colors.white.withValues(alpha: 0.10),
-          foreground: AppColors.textPrimary,
+          foreground: AppPalette.of(context).textPrimary,
         ),
       ],
     );
@@ -1621,8 +4261,14 @@ class _RoomMetaPills extends StatelessWidget {
 // ------------------------------------------------------------- seat grid
 
 class _WaitingParticipants extends StatelessWidget {
-  const _WaitingParticipants({required this.room});
+  const _WaitingParticipants({
+    required this.room,
+    required this.onProfile,
+    this.onManage,
+  });
   final Room room;
+  final ValueChanged<AppUser> onProfile;
+  final ValueChanged<AppUser>? onManage;
 
   @override
   Widget build(BuildContext context) {
@@ -1634,48 +4280,44 @@ class _WaitingParticipants extends StatelessWidget {
         .where((user) => !seated.contains(user.id))
         .toList(growable: false);
     if (waiting.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 58,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-        itemCount: waiting.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final user = waiting[index];
-          return GestureDetector(
-            onTap: user.isMe
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PublicProfileScreen(userId: user.id),
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 3, 12, 0),
+      child: SizedBox(
+        width: double.infinity,
+        height: 30,
+        child: SingleChildScrollView(
+          key: const ValueKey('room-waiting-strip'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final user in waiting)
+                Semantics(
+                  label: user.name,
+                  button: true,
+                  child: GestureDetector(
+                    key: ValueKey('room-waiting-${user.id}'),
+                    onLongPress: user.isMe ? null : () => onManage?.call(user),
+                    onTap: () => onProfile(user),
+                    child: SizedBox(
+                      width: 28,
+                      child: Center(
+                        child: AvatarCircle(
+                          user: user,
+                          size: 26,
+                          ringColor: user.isHost
+                              ? AppColors.warning
+                              : user.isModerator
+                              ? AppColors.accent
+                              : null,
+                        ),
+                      ),
                     ),
                   ),
-            child: Column(
-              children: [
-                AvatarCircle(
-                  user: user,
-                  size: 38,
-                  ringColor: user.isHost
-                      ? AppColors.warning
-                      : user.isModerator
-                      ? AppColors.accent
-                      : null,
                 ),
-                SizedBox(
-                  width: 54,
-                  child: Text(
-                    user.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 10),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1686,33 +4328,74 @@ class _SeatGrid extends StatelessWidget {
     required this.seats,
     required this.micOn,
     required this.onSeatTap,
+    required this.onSeatHold,
+    required this.onUserTap,
+    this.roomType = 'normal',
   });
 
   final List<Seat> seats;
   final bool micOn;
   final ValueChanged<Seat> onSeatTap;
+  final ValueChanged<Seat> onSeatHold;
+  final ValueChanged<AppUser> onUserTap;
+  final String roomType;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: GridView.builder(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: seats.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          mainAxisSpacing: 14,
-          crossAxisSpacing: 8,
-          // Sized to the seat contents (avatar + name + Gold); a looser ratio
-          // leaves dead space between the rows.
-          childAspectRatio: 1.05,
-        ),
-        itemBuilder: (context, i) => _SeatTile(
-          seat: seats[i],
-          micOn: micOn,
-          onTap: () => onSeatTap(seats[i]),
-        ),
+      key: const ValueKey('room-seat-grid'),
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = roomType == 'normal'
+              ? roomSeatColumns(seats.length)
+              : 4;
+          final width = (constraints.maxWidth - (columns - 1) * 6) / columns;
+          Widget row(int start, int end) => Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = start; i < end; i++) ...[
+                if (i > start) const SizedBox(width: 6),
+                SizedBox(
+                  key: ValueKey('room-seat-${seats[i].index}'),
+                  width: width,
+                  height: roomType == 'normal' ? 76 : 58,
+                  child: SeatReactionOverlay(
+                    reaction: seats[i].reaction,
+                    child: AnimatedSwitcher(
+                      duration: gameMotionDuration(context, 200),
+                      switchInCurve: Curves.easeOutBack,
+                      switchOutCurve: Curves.easeOut,
+                      transitionBuilder: (child, animation) =>
+                          ScaleTransition(scale: animation, child: child),
+                      child: _SeatTile(
+                        key: ValueKey(
+                          'occupant-${seats[i].index}-${seats[i].user?.id}-${seats[i].locked}',
+                        ),
+                        seat: seats[i],
+                        compact: roomType != 'normal',
+                        cinema: roomType == 'cinema',
+                        micOn: micOn,
+                        onTap: () => onSeatTap(seats[i]),
+                        onHold: () => onSeatHold(seats[i]),
+                        onUserTap: onUserTap,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var start = 0; start < seats.length; start += columns) ...[
+                if (start > 0) const SizedBox(height: 2),
+                row(start, (start + columns).clamp(0, seats.length)),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -1720,60 +4403,143 @@ class _SeatGrid extends StatelessWidget {
 
 class _SeatTile extends StatelessWidget {
   const _SeatTile({
+    super.key,
     required this.seat,
     required this.micOn,
     required this.onTap,
+    required this.onHold,
+    required this.onUserTap,
+    this.compact = false,
+    this.cinema = false,
   });
 
   final Seat seat;
   final bool micOn;
   final VoidCallback onTap;
+  final VoidCallback onHold;
+  final ValueChanged<AppUser> onUserTap;
+  final bool compact;
+  final bool cinema;
 
   @override
   Widget build(BuildContext context) {
     final user = seat.user;
 
+    if (compact) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPress: onHold,
+        onTap: user == null || user.isMe ? onTap : () => onUserTap(user),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 34,
+              height: 34,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (user == null)
+                    Icon(
+                      seat.locked
+                          ? Icons.lock_rounded
+                          : cinema
+                          ? Icons.weekend_rounded
+                          : Icons.person_add_alt_rounded,
+                      color: cinema
+                          ? AppColors.danger.withValues(alpha: .7)
+                          : AppColors.gold.withValues(alpha: .6),
+                      size: 27,
+                    )
+                  else
+                    RoomGlow(
+                      host: user.isHost,
+                      muted: seat.micLocked || user.micLocked || user.micMuted,
+                      child: AvatarCircle(user: user, size: 30),
+                    ),
+                  if (seat.micLocked || user?.micLocked == true)
+                    const SeatMicrophoneBadge()
+                  else if (user?.micMuted == true)
+                    const PositionedDirectional(
+                      end: 0,
+                      bottom: 0,
+                      child: Icon(
+                        Icons.mic_off_rounded,
+                        size: 12,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              user?.name ?? '${seat.index}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 9,
+                color: AppPalette.of(context).textSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (user == null) {
       return GestureDetector(
         onTap: onTap,
+        onLongPress: onHold,
         behavior: HitTestBehavior.opaque,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 56,
-              height: 56,
+              height: 38,
+              width: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.06),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                color: AppPalette.of(context).surface
+                    .withValues(alpha: AppPalette.of(context).light ? .85 : .1),
+                border: Border.all(
+                  color: (AppPalette.of(context).light
+                      ? AppPalette.of(context).surface.withValues(alpha: .85)
+                      : Colors.white.withValues(alpha: 0.10)),
+                ),
               ),
-              child: Icon(
-                seat.locked ? Icons.lock_rounded : Icons.add_rounded,
-                color: AppColors.textSecondary,
-                size: 24,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Icon(
+                    seat.locked ? Icons.lock_rounded : Icons.add_rounded,
+                    color: AppPalette.of(context).textSecondary,
+                    size: 20,
+                  ),
+                  if (seat.micLocked) const SeatMicrophoneBadge(),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             Text(
               '${seat.index}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: kFontFamily,
                 fontFamilyFallback: kFontFallback,
-                fontSize: 12,
+                fontSize: 10,
                 fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
+                color: AppPalette.of(context).textSecondary,
               ),
             ),
             Text(
               seat.locked
                   ? AppLocalizations.of(context).roomSeatLocked
                   : AppLocalizations.of(context).roomSeatOpen,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: kFontFamily,
                 fontFamilyFallback: kFontFallback,
-                fontSize: 11,
-                color: AppColors.textTertiary,
+                fontSize: 10,
+                color: AppPalette.of(context).textTertiary,
               ),
             ),
           ],
@@ -1788,92 +4554,75 @@ class _SeatTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: 64,
-          height: 64,
+          width: 40,
+          height: 40,
           child: Stack(
             alignment: Alignment.center,
             clipBehavior: Clip.none,
             children: [
               GestureDetector(
-                onTap: user.isMe
-                    ? onTap
-                    : () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => PublicProfileScreen(userId: user.id),
-                        ),
-                      ),
-                child: AvatarCircle(
-                  user: user,
-                  size: 56,
-                  ringColor: user.isHost
-                      ? AppColors.danger
-                      : AppColors.primary.withValues(alpha: 0.8),
+                onLongPress: onHold,
+                onTap: user.isMe ? onTap : () => onUserTap(user),
+                child: RoomGlow(
+                  host: user.isHost,
+                  muted: seat.micLocked || user.micLocked || muted,
+                  child: AvatarCircle(
+                    user: user,
+                    size: 36,
+                    ringColor: user.isHost
+                        ? AppColors.danger
+                        : AppColors.primary.withValues(alpha: 0.8),
+                  ),
                 ),
               ),
               if (user.isHost)
                 const Positioned(
-                  top: -8,
+                  top: -5,
                   child: Icon(
                     Icons.workspace_premium_rounded,
-                    size: 18,
+                    size: 15,
                     color: AppColors.gold,
                   ),
                 ),
-              if (muted)
-                Positioned(
-                  right: 2,
+              if (seat.micLocked || user.micLocked)
+                const SeatMicrophoneBadge()
+              else if (muted)
+                PositionedDirectional(
+                  end: 2,
                   bottom: 2,
                   child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: const BoxDecoration(
-                      color: AppColors.surfaceHigh,
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: AppPalette.of(context).surfaceHigh,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.mic_off_rounded,
-                      size: 11,
-                      color: AppColors.textSecondary,
+                      size: 10,
+                      color: AppPalette.of(context).textSecondary,
                     ),
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          user.name,
-          textDirection: directionOf(user.name),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontFamily: kFontFamily,
-            fontFamilyFallback: kFontFallback,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
-          ),
-        ),
         const SizedBox(height: 2),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.monetization_on_rounded,
-              size: 10,
-              color: AppColors.gold,
+        GestureDetector(
+          onTap: () => onUserTap(user),
+          child: Text(
+            user.name,
+            textDirection: directionOf(user.name),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: kFontFamily,
+              fontFamilyFallback: kFontFallback,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+              color: AppPalette.of(context).textPrimary,
             ),
-            const SizedBox(width: 2),
-            Text(
-              user.isMe ? formatCount(user.coins) : '',
-              style: const TextStyle(
-                fontFamily: kFontFamily,
-                fontFamilyFallback: kFontFallback,
-                fontSize: 10,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     );
@@ -1882,47 +4631,135 @@ class _SeatTile extends StatelessWidget {
 
 // ------------------------------------------------------------ chat panel
 
-class _ChatPanel extends StatelessWidget {
+class _ChatPanel extends StatefulWidget {
   const _ChatPanel({
     required this.messages,
+    required this.participants,
     required this.controller,
+    required this.focusNode,
     required this.scrollController,
-    required this.onInputTap,
+    required this.onSend,
     required this.onGift,
+    required this.onProfile,
+    required this.expanded,
+    required this.onToggleExpand,
   });
 
   final List<ChatMessage> messages;
+  final List<AppUser> participants;
   final TextEditingController controller;
+  final FocusNode focusNode;
   final ScrollController scrollController;
-  final VoidCallback onInputTap;
+  final VoidCallback onSend;
   final VoidCallback onGift;
+  final ValueChanged<AppUser> onProfile;
+  final bool expanded;
+  final VoidCallback? onToggleExpand;
+
+  @override
+  State<_ChatPanel> createState() => _ChatPanelState();
+}
+
+class _ChatPanelState extends State<_ChatPanel> {
+  String _filter = 'all';
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final people = <String, AppUser>{
+      for (final message in widget.messages)
+        if (message.sender != null) message.sender!.id: message.sender!,
+      for (final user in widget.participants) user.id: user,
+    };
+    final myId = AuthScope.maybeOf(context)?.publicId;
+    final messages = widget.messages
+        .where(
+          (message) => switch (_filter) {
+            'all' => true,
+            'me' =>
+              message.sender != null &&
+                  (message.sender!.isMe || message.sender!.id == myId),
+            'gifts' => message.isGift,
+            'system' => message.isSystem && !message.isGift,
+            _ => message.sender?.id == _filter.substring(5),
+          },
+        )
+        .toList(growable: false);
     return Container(
+      key: const ValueKey('room-chat-panel'),
       margin: const EdgeInsets.symmetric(horizontal: 12),
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.30),
-        borderRadius: BorderRadius.circular(AppSizes.cardRadius),
-      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 4),
       child: Column(
         children: [
+          Row(
+            children: [
+              Expanded(
+                child: RoomChatFilters(
+                  people: people.values.toList(),
+                  selected: _filter,
+                  onSelected: (value) => setState(() => _filter = value),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('room-chat-expand-toggle'),
+                onPressed: widget.onToggleExpand,
+                tooltip: widget.expanded
+                    ? AppLocalizations.of(context).roomChatCollapse
+                    : AppLocalizations.of(context).roomChatExpand,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 28,
+                ),
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                color: AppPalette.of(context).textSecondary,
+                icon: Icon(
+                  widget.expanded
+                      ? Icons.close_fullscreen_rounded
+                      : Icons.open_in_full_rounded,
+                ),
+              ),
+            ],
+          ),
           Expanded(
             // Reversed so the feed sits on the bottom edge and new messages
             // land next to the input, the way chat is expected to behave.
-            child: ListView.separated(
-              controller: scrollController,
-              reverse: true,
-              padding: EdgeInsets.zero,
-              itemCount: messages.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, i) =>
-                  _ChatRow(message: messages[messages.length - 1 - i]),
-            ),
+            child: messages.isEmpty
+                ? Center(
+                    child: Text(
+                      l.roomChatFilterEmpty,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppPalette.of(context).textSecondary,
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    key: ValueKey('room-chat-history-$_filter'),
+                    controller: widget.scrollController,
+                    reverse: true,
+                    padding: EdgeInsets.zero,
+                    itemCount: widget.expanded
+                        ? messages.length
+                        : messages.length.clamp(0, 5),
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                    itemBuilder: (context, i) => _ChatRow(
+                      key: messages[messages.length - 1 - i].id.isEmpty
+                          ? ObjectKey(messages[messages.length - 1 - i])
+                          : ValueKey(messages[messages.length - 1 - i].id),
+                      message: messages[messages.length - 1 - i],
+                      onProfile: widget.onProfile,
+                    ),
+                  ),
           ),
-          const SizedBox(height: 8),
-          _ChatInput(controller: controller, onTap: onInputTap, onGift: onGift),
+          const SizedBox(height: 6),
+          _ChatInput(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            onSend: widget.onSend,
+            onGift: widget.onGift,
+          ),
         ],
       ),
     );
@@ -1930,136 +4767,114 @@ class _ChatPanel extends StatelessWidget {
 }
 
 class _ChatRow extends StatelessWidget {
-  const _ChatRow({required this.message});
+  const _ChatRow({super.key, required this.message, required this.onProfile});
 
   final ChatMessage message;
+  final ValueChanged<AppUser> onProfile;
 
   @override
   Widget build(BuildContext context) {
-    if (message.isSystem) {
-      final l10n = AppLocalizations.of(context);
-      final languageCode = Localizations.localeOf(context).languageCode;
-      final text = message.isGift
-          ? l10n.roomGiftAnnouncement(
-              message.sender?.name ?? '',
-              message.giftEmoji ?? '🎁',
-              message.giftName(languageCode),
-              message.giftRecipientName ?? '',
-            )
-          : message.text;
-      return Row(
+    final l = AppLocalizations.of(context);
+    final sender = message.sender;
+    final activity = message.activity;
+    final name = activity?['actor_name']?.toString() ?? sender?.name ?? '';
+    final roomName = activity?['room_name']?.toString() ?? '';
+    final activityText = switch (activity?['event']) {
+      'room_favorited' => l.roomActivityFavorite(name, roomName),
+      'membership_requested' => l.roomActivityMembershipRequested(
+        name,
+        roomName,
+      ),
+      'membership_invited' => l.roomActivityMembershipInvited(
+        name,
+        activity?['target_name']?.toString() ?? '',
+      ),
+      'membership_accepted' => l.roomActivityMembershipAccepted(name, roomName),
+      _ => null,
+    };
+    final text =
+        activityText ??
+        (message.isGift
+            ? l.roomGiftAnnouncement(
+                sender?.name ?? '',
+                message.giftEmoji ?? '🎁',
+                message.giftName(Localizations.localeOf(context).languageCode),
+                message.giftRecipientName ?? '',
+              )
+            : message.isEffect
+            ? l.roomEffectAnnouncement(
+                sender?.name ?? '',
+                message.effectEmoji ?? '✨',
+              )
+            : message.text);
+    return GameArrival(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceHigh,
-              borderRadius: BorderRadius.circular(999),
+          if (sender != null)
+            GestureDetector(
+              key: ValueKey('room-chat-avatar-${message.id}'),
+              onTap: () => onProfile(sender),
+              child: AvatarCircle(user: sender, size: 26),
+            )
+          else
+            CircleAvatar(
+              radius: 13,
+              backgroundColor: AppPalette.of(context).surfaceHigh,
+              child: const Icon(
+                Icons.campaign_rounded,
+                size: 16,
+                color: AppColors.accent,
+              ),
             ),
-            child: message.isGift
-                ? Center(
-                    child: Text(
-                      message.giftEmoji ?? '🎁',
-                      style: const TextStyle(fontSize: 13),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GestureDetector(
+                  onTap: sender == null ? null : () => onProfile(sender),
+                  child: Text(
+                    sender?.name ?? l.roomSystemSender,
+                    textDirection: directionOf(
+                      sender?.name ?? l.roomSystemSender,
                     ),
-                  )
-                : const Icon(
-                    Icons.campaign_rounded,
-                    size: 13,
-                    color: AppColors.accent,
-                  ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            message.isGift
-                ? message.sender?.name ?? l10n.roomSystemSender
-                : l10n.roomSystemSender,
-            style: const TextStyle(
-              fontFamily: kFontFamily,
-              fontFamilyFallback: kFontFallback,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              text,
-              textDirection: directionOf(text),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: kFontFamily,
-                fontFamilyFallback: kFontFallback,
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    final sender = message.sender!;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GestureDetector(
-          onTap: sender.isMe
-              ? null
-              : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => PublicProfileScreen(userId: sender.id),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: kFontFamily,
+                      fontFamilyFallback: kFontFallback,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppPalette.of(context).textPrimary,
+                    ),
                   ),
                 ),
-          child: AvatarCircle(user: sender, size: 26),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              LevelBadge(level: sender.level),
-              const SizedBox(width: 5),
-              Text(
-                sender.name,
-                textDirection: directionOf(sender.name),
-                style: const TextStyle(
-                  fontFamily: kFontFamily,
-                  fontFamilyFallback: kFontFallback,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
+                const SizedBox(height: 2),
+                Container(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 4),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceHigh,
+                    color: AppPalette.of(context).surfaceHigh
+                        .withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
-                    message.text,
-                    textDirection: directionOf(message.text),
-                    style: const TextStyle(
+                    text,
+                    textDirection: directionOf(text),
+                    style: TextStyle(
                       fontFamily: kFontFamily,
                       fontFamilyFallback: kFontFallback,
                       fontSize: 13,
-                      color: AppColors.textPrimary,
+                      height: 1.2,
+                      color: AppPalette.of(context).textPrimary,
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -2068,10 +4883,16 @@ class _GiftSheet extends StatefulWidget {
   const _GiftSheet({
     required this.gifts,
     required this.recipients,
+    required this.balance,
+    this.initialRecipientId,
     required this.onSend,
+    required this.onEffect,
   });
+  final Future<void> Function(String) onEffect;
   final List<GiftItem> gifts;
   final List<AppUser> recipients;
+  final int balance;
+  final String? initialRecipientId;
   final Future<void> Function(GiftItem, AppUser) onSend;
   @override
   State<_GiftSheet> createState() => _GiftSheetState();
@@ -2080,101 +4901,246 @@ class _GiftSheet extends StatefulWidget {
 class _GiftSheetState extends State<_GiftSheet> {
   AppUser? recipient;
   bool busy = false;
+  bool effects = false;
+
+  @override
+  void initState() {
+    super.initState();
+    recipient = widget.recipients
+        .where((user) => user.id == widget.initialRecipientId)
+        .firstOrNull;
+    if (widget.recipients.length == 1) recipient ??= widget.recipients.first;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final palette = AppPalette.of(context);
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l.giftSendTitle,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 14),
-            if (widget.recipients.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(l.giftNoRecipients),
-              )
-            else ...[
-              DropdownButtonFormField<AppUser>(
-                initialValue: recipient,
-                decoration: InputDecoration(labelText: l.giftRecipient),
-                items: widget.recipients
-                    .map((u) => DropdownMenuItem(value: u, child: Text(u.name)))
-                    .toList(),
-                onChanged: busy ? null : (u) => setState(() => recipient = u),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .85,
+        ),
+        child: SingleChildScrollView(
+          key: const ValueKey('room-gift-sheet'),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.roomCelebrationsTitle,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  CloseButton(
+                    onPressed: busy ? null : () => Navigator.pop(context),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  childAspectRatio: .9,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                ),
-                itemCount: widget.gifts.length,
-                itemBuilder: (_, i) {
-                  final gift = widget.gifts[i];
-                  return Material(
-                    color: AppColors.surfaceHigh,
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    icon: const Icon(Icons.card_giftcard),
+                    label: Text(l.giftSendTitle),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: const Icon(Icons.auto_awesome),
+                    label: Text(l.roomEffectsTitle),
+                  ),
+                ],
+                selected: {effects},
+                onSelectionChanged: busy
+                    ? null
+                    : (value) => setState(() => effects = value.first),
+              ),
+              const SizedBox(height: 8),
+              if (effects)
+                RoomEffectsGrid(onSelected: widget.onEffect)
+              else ...[
+                Container(
+                  key: const ValueKey('gift-balance'),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceHigh,
                     borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: busy || recipient == null
-                          ? null
-                          : () async {
-                              setState(() => busy = true);
-                              try {
-                                await widget.onSend(gift, recipient!);
-                              } catch (_) {
-                                if (mounted) {
-                                  ScaffoldMessenger.of(this.context)
-                                      .showSnackBar(
-                                        SnackBar(content: Text(l.giftFailed)),
-                                      );
-                                }
-                              } finally {
-                                if (mounted) setState(() => busy = false);
-                              }
-                            },
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              gift.emoji,
-                              style: const TextStyle(fontSize: 30),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              gift.name,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.monetization_on_rounded,
+                        color: AppColors.gold,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(l.profileCoinBalance)),
+                      Text(
+                        '${widget.balance}',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (widget.recipients.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(l.giftNoRecipients),
+                  )
+                else ...[
+                  DropdownButtonFormField<AppUser>(
+                    key: const ValueKey('gift-recipient'),
+                    initialValue: recipient,
+                    isExpanded: true,
+                    decoration: InputDecoration(labelText: l.giftRecipient),
+                    items: widget.recipients
+                        .map(
+                          (u) => DropdownMenuItem(
+                            value: u,
+                            child: Text(
+                              u.isMe ? l.giftRecipientSelf : u.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                              textDirection: directionOf(u.name),
                             ),
-                            Text(
-                              l.giftPrice(gift.price),
-                              style: const TextStyle(
-                                color: AppColors.gold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: busy
+                        ? null
+                        : (u) => setState(() => recipient = u),
+                  ),
+                  if (recipient?.isMe == true) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      l.giftSelfChargeNotice,
+                      style: TextStyle(
+                        color: palette.textSecondary,
+                        fontSize: 12,
                       ),
                     ),
-                  );
-                },
-              ),
+                  ],
+                  const SizedBox(height: 16),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          childAspectRatio: .9,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                        ),
+                    itemCount: widget.gifts.length,
+                    itemBuilder: (_, i) {
+                      final gift = widget.gifts[i];
+                      return Material(
+                        color: palette.surfaceHigh,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          key: ValueKey('room-gift-${gift.id}'),
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: busy || recipient == null
+                              ? null
+                              : () async {
+                                  if (widget.balance < gift.price) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(l.giftInsufficientGold),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  setState(() => busy = true);
+                                  try {
+                                    await widget.onSend(gift, recipient!);
+                                  } on ApiException catch (error) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(
+                                        this.context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            error.errorFor('balance') != null
+                                                ? l.giftInsufficientGold
+                                                : l.giftFailed,
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  } catch (_) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(
+                                        this.context,
+                                      ).showSnackBar(
+                                        SnackBar(content: Text(l.giftFailed)),
+                                      );
+                                    }
+                                  } finally {
+                                    if (mounted) setState(() => busy = false);
+                                  }
+                                },
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (AnimalGift.parse(gift.animation)
+                                    case final animal?)
+                                  SizedBox.square(
+                                    dimension: 44,
+                                    child: AnimalEffect(
+                                      animal: animal,
+                                      progress: 0,
+                                      thumbnail: true,
+                                    ),
+                                  )
+                                else if (gift.animation == 'dragon')
+                                  const SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: RoomDragonEffect(
+                                      progress: .45,
+                                      thumbnail: true,
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    gift.emoji,
+                                    style: const TextStyle(fontSize: 30),
+                                  ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  gift.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  l.giftPrice(gift.price),
+                                  style: TextStyle(
+                                    color: widget.balance >= gift.price
+                                        ? (palette.light
+                                              ? palette.textPrimary
+                                              : AppColors.gold)
+                                        : palette.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -2184,65 +5150,87 @@ class _GiftSheetState extends State<_GiftSheet> {
 class _ChatInput extends StatelessWidget {
   const _ChatInput({
     required this.controller,
-    required this.onTap,
+    required this.focusNode,
+    required this.onSend,
     required this.onGift,
   });
 
   final TextEditingController controller;
-  final VoidCallback onTap;
+  final FocusNode focusNode;
+  final VoidCallback onSend;
   final VoidCallback onGift;
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return Row(
       children: [
         Expanded(
           child: TextField(
+            key: const ValueKey('room-chat-composer'),
             controller: controller,
-            onTap: onTap,
-            readOnly: true,
-            style: const TextStyle(
+            focusNode: focusNode,
+            textInputAction: TextInputAction.send,
+            onSubmitted: (_) => onSend(),
+            style: TextStyle(
               fontFamily: kFontFamily,
               fontFamilyFallback: kFontFallback,
               fontSize: 14,
-              color: AppColors.textPrimary,
+              color: AppPalette.of(context).textPrimary,
             ),
             decoration: InputDecoration(
-              hintText: AppLocalizations.of(context).roomChatHint,
-              fillColor: AppColors.inputFill,
+              isDense: true,
+              hintText: l.roomChatHint,
+              fillColor: AppPalette.of(context).inputFill,
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 10,
+                horizontal: 12,
+                vertical: 8,
+              ),
+              suffixIconConstraints: const BoxConstraints.tightFor(
+                width: 42,
+                height: 42,
               ),
               suffixIcon: IconButton(
+                tooltip: l.momentsSend,
+                padding: EdgeInsets.zero,
                 icon: const Icon(
-                  Icons.emoji_emotions_outlined,
-                  size: 20,
-                  color: AppColors.textSecondary,
+                  Icons.send_rounded,
+                  size: 17,
+                  color: AppColors.accent,
                 ),
-                onPressed: onTap,
+                onPressed: onSend,
               ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
         GestureDetector(
+          key: const ValueKey('room-open-gifts'),
           onTap: onGift,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.danger, AppColors.warning],
+          behavior: HitTestBehavior.opaque,
+          child: Tooltip(
+            message: l.giftSendTitle,
+            child: SizedBox.square(
+              dimension: 42,
+              child: Center(
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppColors.danger, AppColors.warning],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.card_giftcard_rounded,
+                    size: 17,
+                    color: Colors.white,
+                  ),
+                ),
               ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.card_giftcard_rounded,
-              size: 20,
-              color: Colors.white,
             ),
           ),
         ),
@@ -2257,17 +5245,25 @@ class _ControlBar extends StatelessWidget {
   const _ControlBar({
     required this.micOn,
     required this.onToggleMic,
+    required this.micLocked,
     required this.reward,
     required this.onReward,
     required this.onGame,
+    required this.onMusic,
+    required this.onEffects,
     required this.onMore,
+    required this.onReaction,
   });
 
   final bool micOn;
   final VoidCallback onToggleMic;
+  final bool micLocked;
   final RoomRewardStatus? reward;
   final VoidCallback onReward;
   final VoidCallback onGame;
+  final VoidCallback onMusic;
+  final VoidCallback onEffects;
+  final VoidCallback onReaction;
   final VoidCallback onMore;
 
   @override
@@ -2275,35 +5271,62 @@ class _ControlBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _ControlButton(
-            icon: micOn ? Icons.mic_rounded : Icons.mic_off_rounded,
-            label: l10n.roomControlMic,
-            background: micOn ? AppColors.micActive : AppColors.surfaceHigh,
-            onTap: onToggleMic,
+          Expanded(
+            child: _ControlButton(
+              key: const ValueKey('room-mic-toggle'),
+              icon: micLocked
+                  ? Icons.lock_rounded
+                  : micOn
+                  ? Icons.mic_rounded
+                  : Icons.mic_off_rounded,
+              label: micLocked
+                  ? l10n.roomMicrophoneLocked
+                  : l10n.roomControlMic,
+              background: micOn
+                  ? AppColors.micActive
+                  : AppPalette.of(context).surfaceHigh,
+              foreground: micOn && !micLocked ? Colors.white : AppColors.danger,
+              onTap: onToggleMic,
+            ),
           ),
-          _ControlButton(
-            icon: Icons.volume_up_rounded,
-            label: l10n.roomControlSound,
+          Expanded(
+            child: _ControlButton(
+              icon: Icons.card_giftcard_rounded,
+              label: l10n.roomCelebrationsTitle,
+              rim: AppColors.levelPink,
+              onTap: onEffects,
+            ),
           ),
-          _ControlButton(
-            icon: Icons.auto_awesome_rounded,
-            label: l10n.roomControlEffects,
+          Expanded(
+            child: _ControlButton(
+              icon: Icons.sports_esports_rounded,
+              label: l10n.roomControlGame,
+              rim: AppColors.accent,
+              onTap: onGame,
+            ),
           ),
-          _ControlButton(
-            icon: Icons.sports_esports_rounded,
-            label: l10n.roomControlGame,
-            onTap: onGame,
+          Expanded(
+            child: _ControlButton(
+              icon: Icons.emoji_emotions_outlined,
+              label: l10n.roomSeatReaction,
+              onTap: onReaction,
+            ),
           ),
-          _ControlButton(
-            icon: Icons.more_horiz_rounded,
-            label: l10n.roomControlMore,
-            onTap: onMore,
+          Expanded(
+            child: _ControlButton(
+              key: const ValueKey('room-music-button'),
+              icon: Icons.music_note_rounded,
+              label: l10n.roomMusicShort,
+              onTap: onMusic,
+            ),
           ),
-          _TreasureChest(status: reward, onTap: onReward),
+          Expanded(
+            child: _TreasureChest(status: reward, onTap: onReward),
+          ),
         ],
       ),
     );
@@ -2312,19 +5335,37 @@ class _ControlBar extends StatelessWidget {
 
 class _ControlButton extends StatelessWidget {
   const _ControlButton({
+    super.key,
+    this.rim,
     required this.icon,
     required this.label,
-    this.background = AppColors.surfaceHigh,
+    this.background,
+    this.foreground,
     this.onTap,
   });
 
   final IconData icon;
   final String label;
-  final Color background;
+  final Color? background;
+  final Color? foreground;
+  final Color? rim;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final button = Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: background ?? AppPalette.of(context).surfaceHigh,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        icon,
+        size: 18,
+        color: foreground ?? AppPalette.of(context).textPrimary,
+      ),
+    );
     return Opacity(
       opacity: onTap == null ? 0.4 : 1,
       child: GestureDetector(
@@ -2333,23 +5374,21 @@ class _ControlButton extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: background,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 21, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 5),
+            if (rim != null && onTap != null)
+              ArcadeFrame(radius: 16, tint: rim!, child: button)
+            else
+              button,
+            const SizedBox(height: 3),
             Text(
               label,
-              style: const TextStyle(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
                 fontFamily: kFontFamily,
                 fontFamilyFallback: kFontFallback,
                 fontSize: 10,
-                color: AppColors.textSecondary,
+                color: AppPalette.of(context).textSecondary,
               ),
             ),
           ],
@@ -2382,12 +5421,13 @@ class _TreasureChest extends StatelessWidget {
         : '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
     return GestureDetector(
       onTap: available ? onTap : null,
+      behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
@@ -2398,11 +5438,11 @@ class _TreasureChest extends StatelessWidget {
             ),
             child: const Icon(
               Icons.card_giftcard_rounded,
-              size: 22,
+              size: 18,
               color: Colors.white,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 3),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(

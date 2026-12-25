@@ -28,7 +28,7 @@ class SpyGameController extends Controller
     public function store(Request $request, Room $room): JsonResponse
     {
         $this->member($request, $room);
-        abort_unless($room->host_user_id === $request->user()->id, 403);
+        abort_unless(\App\Services\RoomPermissions::manageGames($room, $request->user()), 403);
         $session = GameSession::firstOrCreate(
             ['room_id' => $room->id, 'game' => 'spy', 'status' => 'lobby'],
             ['host_user_id' => $request->user()->id],
@@ -73,14 +73,15 @@ class SpyGameController extends Controller
         $session->load(['players.user', 'currentPlayer', 'currentPrompt', 'room']);
         $isSpy = $session->current_player_id === $request->user()->id;
         $revealed = $session->status === 'revealed';
+        $isPlayer = $session->players()->where('user_id', $request->user()->id)->exists();
         $arabic = str_starts_with(strtolower((string) $request->header('Accept-Language')), 'ar');
 
         return [
             'id' => $session->public_id,
             'status' => $session->status,
-            'is_host' => $session->host_user_id === $request->user()->id,
-            'is_spy' => $session->status !== 'lobby' ? $isSpy : null,
-            'word' => $session->status !== 'lobby' && (! $isSpy || $revealed)
+            'is_host' => \App\Services\RoomPermissions::manageGames($session->room, $request->user()),
+            'is_spy' => $session->status !== 'lobby' && $isPlayer ? $isSpy : null,
+            'word' => $session->status !== 'lobby' && ($isPlayer || $revealed) && (! $isSpy || $revealed)
                 ? ($arabic ? $session->currentPrompt?->text_ar : $session->currentPrompt?->text_en) : null,
             'spy' => $revealed ? ['id' => $session->currentPlayer?->public_id, 'name' => $session->currentPlayer?->name] : null,
             'players' => $session->players->map(fn ($player) => [
@@ -98,7 +99,7 @@ class SpyGameController extends Controller
     private function host(Request $request, GameSession $session): void
     {
         $this->member($request, $session->room);
-        abort_unless($session->host_user_id === $request->user()->id, 403);
+        abort_unless(\App\Services\RoomPermissions::manageGames($session->room, $request->user()), 403);
     }
 
     private function broadcast(GameSession $session): void

@@ -63,6 +63,31 @@ class RoomController extends Controller
         return back()->with('success', $closing ? 'Room closed.' : 'Room reopened.');
     }
 
+    public function experience(Request $request, Room $room): RedirectResponse
+    {
+        $data = $request->validate(['room_type'=>['required', Rule::in(Room::TYPES)]]);
+        DB::transaction(function () use ($room, $data) {
+            $locked = Room::whereKey($room->id)->lockForUpdate()->firstOrFail();
+            if ($locked->room_type !== $data['room_type']) {
+                if ($data['room_type'] === 'courtroom') {
+                    $rolePositions = array_keys(Room::COURTROOM_ROLES);
+                    RoomSeat::where('room_id', $room->id)->whereIn('position', $rolePositions)->update(['user_id'=>null, 'mic_muted'=>true]);
+                    if ($locked->seat_count < count($rolePositions)) {
+                        $locked->seat_count = count($rolePositions);
+                        foreach ($rolePositions as $position) {
+                            RoomSeat::firstOrCreate(['room_id' => $room->id, 'position' => $position]);
+                        }
+                    }
+                }
+                if ($data['room_type'] === 'wedding') RoomSeat::where('room_id', $room->id)->where('position', '<=', 2)->update(['user_id'=>null, 'mic_muted'=>true]);
+                $locked->update([...$data, 'courtroom_roles'=>null, 'wedding_groom_id'=>null, 'wedding_bride_id'=>null, 'state_version'=>$locked->state_version + 1]);
+            }
+        });
+        $this->audit($request, 'room.experience_updated', $room, $data);
+        $this->broadcast($room);
+        return back()->with('success', 'Room experience updated.');
+    }
+
     public function toggleSeat(Request $request, Room $room, RoomSeat $seat): RedirectResponse
     {
         abort_unless($seat->room_id === $room->id, 404);

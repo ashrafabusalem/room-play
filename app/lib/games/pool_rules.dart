@@ -6,6 +6,7 @@ enum PoolFoul { scratch, noContact, wrongBall, noRail, illegalBreak }
 /// An eight on the break is re-spotted. No currency or network results.
 class PoolRules {
   int player = 0;
+  int playerCount = 2;
   int? winner;
   PoolGroup? playerOneGroup;
   bool breakShot = true;
@@ -13,7 +14,7 @@ class PoolRules {
   PoolFoul? foul;
   PoolGroup? groupFor(int player) => playerOneGroup == null
       ? null
-      : player == 0
+      : player.isEven
       ? playerOneGroup
       : playerOneGroup == PoolGroup.solids
       ? PoolGroup.stripes
@@ -41,6 +42,7 @@ class PoolRules {
     required int? calledPocket,
   }) {
     final shooter = player;
+    final team = shooter % 2;
     final wasBreak = breakShot;
     foul = pots.contains(0)
         ? PoolFoul.scratch
@@ -61,15 +63,15 @@ class PoolRules {
               foul == null &&
               calledPocket != null &&
               calledPocket == eightPocket
-          ? shooter
-          : 1 - shooter;
+          ? team
+          : 1 - team;
       return;
     }
     if (!wasBreak && foul == null && playerOneGroup == null) {
       final colored = pots.where((n) => n != 0 && n != 8);
       if (colored.isNotEmpty) {
         final g = groupOf(colored.first);
-        playerOneGroup = shooter == 0
+        playerOneGroup = team == 0
             ? g
             : g == PoolGroup.solids
             ? PoolGroup.stripes
@@ -79,7 +81,11 @@ class PoolRules {
     final continues =
         foul == null &&
         pots.any((n) => n != 0 && n != 8 && (wasBreak || owns(n, shooter)));
-    if (!continues) player = 1 - shooter;
+    if (playerCount == 4) {
+      player = (shooter + (continues ? 2 : 1)) % 4;
+    } else if (!continues) {
+      player = 1 - shooter;
+    }
     breakShot = false;
     ballInHand = foul != null;
   }

@@ -12,12 +12,19 @@ class Room extends Model
 {
     use HasFactory;
 
+    public const SEAT_COUNTS = [4, 6, 8, 10];
+    public const TYPES = ['normal', 'wedding', 'cinema', 'courtroom'];
+    public const COURTROOM_ROLES = [1=>'judge', 2=>'lawyer_one', 3=>'lawyer_two', 4=>'defendant', 5=>'witness', 6=>'claimant'];
+
     protected $guarded = [];
+
+    protected $hidden = ['pin_hash', 'pin_encrypted'];
 
     protected $attributes = [
         'language' => 'EN',
         'tag' => 'chatting',
-        'seat_count' => 9,
+        'room_type' => 'normal',
+        'seat_count' => 10,
         'max_members' => 100,
         'is_featured' => false,
         'is_locked' => false,
@@ -25,7 +32,12 @@ class Room extends Model
 
     protected function casts(): array
     {
-        return ['is_featured' => 'boolean', 'is_locked' => 'boolean', 'closed_at' => 'datetime'];
+        return [
+            'is_featured' => 'boolean', 'is_locked' => 'boolean',
+            'closed_at' => 'datetime', 'music_playing' => 'boolean', 'courtroom_roles' => 'array',
+            'music_position_ms' => 'integer', 'music_revision' => 'integer',
+            'music_changed_at' => 'datetime',
+        ];
     }
 
     protected static function booted(): void
@@ -41,8 +53,13 @@ class Room extends Model
 
     public function host(): BelongsTo { return $this->belongsTo(User::class, 'host_user_id')->withTrashed(); }
     public function members(): HasMany { return $this->hasMany(RoomMember::class); }
+    public function groupMembers(): HasMany { return $this->hasMany(RoomGroupMember::class); }
     public function seats(): HasMany { return $this->hasMany(RoomSeat::class)->orderBy('position'); }
     public function messages(): HasMany { return $this->hasMany(RoomMessage::class); }
+    public function musicTrack(): BelongsTo { return $this->belongsTo(RoomMusicTrack::class, 'music_track_id'); }
+    public function weddingGroom(): BelongsTo { return $this->belongsTo(User::class, 'wedding_groom_id'); }
+    public function weddingBride(): BelongsTo { return $this->belongsTo(User::class, 'wedding_bride_id'); }
+    public function boardGameSessions(): HasMany { return $this->hasMany(BoardGameSession::class); }
     public function imageUrl(): ?string { return $this->image_path ? Storage::disk('public')->url($this->image_path) : null; }
     public function backgroundUrl(): ?string { return $this->background_path ? Storage::disk('public')->url($this->background_path) : null; }
 }

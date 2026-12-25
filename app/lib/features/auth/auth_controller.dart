@@ -18,6 +18,8 @@ class AuthController extends ChangeNotifier {
   static const _nameKey = 'auth_name';
   static const _publicIdKey = 'auth_public_id';
   static const _levelKey = 'auth_level';
+  static const _countryKey = 'auth_country_code';
+  static const _roomCountryKey = 'auth_room_country_code';
 
   final ApiClient _api;
 
@@ -26,6 +28,8 @@ class AuthController extends ChangeNotifier {
   String? _name;
   String? _publicId;
   int _level = 1;
+  String? _countryCode;
+  String? _roomCountryCode;
   bool _busy = false;
   bool _restored = false;
 
@@ -40,6 +44,8 @@ class AuthController extends ChangeNotifier {
   String? get name => _name;
   String? get publicId => _publicId;
   int get level => _level;
+  String? get countryCode => _countryCode;
+  String? get roomCountryCode => _roomCountryCode;
   String? get token => _token;
   ApiClient get api => _api;
 
@@ -54,6 +60,8 @@ class AuthController extends ChangeNotifier {
     _name = prefs.getString(_nameKey);
     _publicId = prefs.getString(_publicIdKey);
     _level = prefs.getInt(_levelKey) ?? 1;
+    _countryCode = prefs.getString(_countryKey);
+    _roomCountryCode = prefs.getString(_roomCountryKey);
     _api.authToken = _token;
     _restored = true;
     notifyListeners();
@@ -66,10 +74,12 @@ class AuthController extends ChangeNotifier {
     required String username,
     required String email,
     required String password,
+    String? countryCode,
   }) => _authenticate('/register', {
     'name': username,
     'email': email,
     'password': password,
+    'country_code': ?countryCode,
   });
 
   Future<void> sendPasswordReset(String email) async {
@@ -134,12 +144,26 @@ class AuthController extends ChangeNotifier {
     await prefs.setString(_nameKey, (user['name'] ?? '') as String);
     await prefs.setString(_publicIdKey, (user['id'] ?? '') as String);
     await prefs.setInt(_levelKey, (user['level'] as num?)?.toInt() ?? 1);
+    final countryCode = user['country_code'] as String?;
+    final roomCountryCode = user['room_country_code'] as String?;
+    if (countryCode == null) {
+      await prefs.remove(_countryKey);
+    } else {
+      await prefs.setString(_countryKey, countryCode);
+    }
+    if (roomCountryCode == null) {
+      await prefs.remove(_roomCountryKey);
+    } else {
+      await prefs.setString(_roomCountryKey, roomCountryCode);
+    }
 
     _token = token;
     _email = user['email'] as String?;
     _name = user['name'] as String?;
     _publicId = user['id'] as String?;
     _level = (user['level'] as num?)?.toInt() ?? 1;
+    _countryCode = countryCode;
+    _roomCountryCode = roomCountryCode;
     _api.authToken = token;
     notifyListeners();
   }
@@ -151,12 +175,16 @@ class AuthController extends ChangeNotifier {
     await prefs.remove(_nameKey);
     await prefs.remove(_publicIdKey);
     await prefs.remove(_levelKey);
+    await prefs.remove(_countryKey);
+    await prefs.remove(_roomCountryKey);
 
     _token = null;
     _email = null;
     _name = null;
     _publicId = null;
     _level = 1;
+    _countryCode = null;
+    _roomCountryCode = null;
     _api.authToken = null;
     notifyListeners();
   }

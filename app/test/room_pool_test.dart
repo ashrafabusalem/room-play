@@ -29,6 +29,7 @@ void main() {
             },
         ],
         'player': 0,
+        'player_count': 4,
         'player_one_group': null,
         'break_shot': true,
         'ball_in_hand': false,
@@ -70,6 +71,8 @@ void main() {
                   'players': [
                     {'id': 'a', 'name': 'Alice'},
                     {'id': 'b', 'name': 'Bob'},
+                    {'id': 'c', 'name': 'Carol'},
+                    {'id': 'd', 'name': 'Dan'},
                   ],
                   'state': r.method == 'GET' ? initial : finalState,
                   'my_index': 0,
@@ -101,6 +104,11 @@ void main() {
           .first;
       expect(painter.table.cue.position.dx, 333.0);
       expect(painter.table.rules.player, 1);
+      expect(painter.table.rules.playerCount, 4);
+      expect(find.text('Alice · Carol'), findsOneWidget);
+      expect(find.text('Bob · Dan'), findsOneWidget);
+      expect(find.text('Team 1'), findsOneWidget);
+      expect(find.text('Team 2'), findsOneWidget);
       expect(find.text("Bob's turn · Watching"), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());

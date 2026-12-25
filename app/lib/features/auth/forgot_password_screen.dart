@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/api/api_error_messages.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../l10n/gen/app_localizations.dart';
 import 'auth_controller.dart';
 import 'validators.dart';
@@ -70,7 +71,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       Text(
                         l10n.authResetBody,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: AppPalette.of(context).textSecondary,
                           height: 1.5,
                         ),
                       ),
@@ -118,9 +119,9 @@ class _SentState extends StatelessWidget {
             width: 76,
             height: 76,
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: AppPalette.of(context).surface,
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.line),
+              border: Border.all(color: AppPalette.of(context).line),
             ),
             child: const Icon(
               Icons.mark_email_read_rounded,
@@ -140,7 +141,7 @@ class _SentState extends StatelessWidget {
           l10n.authResetSentBody(email),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: AppColors.textSecondary),
+              ?.copyWith(color: AppPalette.of(context).textSecondary),
         ),
         const SizedBox(height: 28),
         AuthButton(

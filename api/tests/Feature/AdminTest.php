@@ -26,6 +26,19 @@ class AdminTest extends TestCase
         $this->actingAs($admin)->get('/admin')->assertOk();
     }
 
+    public function test_admin_navigation_and_list_have_mobile_layout_hooks(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        User::factory()->create();
+
+        $this->actingAs($admin)->get('/admin')
+            ->assertOk()->assertSee('admin-mobile-menu')
+            ->assertSee('aria-label="Admin sections"', false);
+        $this->get('/admin/users')->assertOk()
+            ->assertSee('admin-filter-form')->assertSee('admin-table')
+            ->assertSee('data-label="Public ID"', false);
+    }
+
     public function test_only_an_active_admin_can_sign_in(): void
     {
         User::factory()->create(['email' => 'user@example.com', 'password' => 'password']);

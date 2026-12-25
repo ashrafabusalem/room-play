@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// Labelled form field for the auth screens.
@@ -46,12 +47,12 @@ class _AuthFieldState extends State<AuthField> {
       children: [
         Text(
           widget.label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: kFontFamily,
             fontFamilyFallback: kFontFallback,
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
+            color: AppPalette.of(context).textSecondary,
           ),
         ),
         const SizedBox(height: 6),
@@ -64,18 +65,22 @@ class _AuthFieldState extends State<AuthField> {
           autofillHints: widget.autofillHints,
           onFieldSubmitted: (_) => widget.onSubmitted?.call(),
           autovalidateMode: AutovalidateMode.onUserInteraction,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: kFontFamily,
             fontFamilyFallback: kFontFallback,
             fontSize: 15,
-            color: AppColors.textPrimary,
+            color: AppPalette.of(context).textPrimary,
           ),
           decoration: InputDecoration(
             filled: true,
-            fillColor: AppColors.inputFill,
+            fillColor: AppPalette.of(context).inputFill,
             prefixIcon: widget.icon == null
                 ? null
-                : Icon(widget.icon, size: 19, color: AppColors.textTertiary),
+                : Icon(
+                    widget.icon,
+                    size: 19,
+                    color: AppPalette.of(context).textTertiary,
+                  ),
             suffixIcon: widget.obscure
                 ? IconButton(
                     icon: Icon(
@@ -83,7 +88,7 @@ class _AuthFieldState extends State<AuthField> {
                           ? Icons.visibility_off_rounded
                           : Icons.visibility_rounded,
                       size: 19,
-                      color: AppColors.textTertiary,
+                      color: AppPalette.of(context).textTertiary,
                     ),
                     onPressed: () => setState(() => _hidden = !_hidden),
                   )
@@ -98,8 +103,8 @@ class _AuthFieldState extends State<AuthField> {
               fontSize: 11.5,
               color: AppColors.danger,
             ),
-            border: _border(AppColors.line),
-            enabledBorder: _border(AppColors.line),
+            border: _border(AppPalette.of(context).line),
+            enabledBorder: _border(AppPalette.of(context).line),
             focusedBorder: _border(AppColors.primary, width: 1.5),
             errorBorder: _border(AppColors.danger),
             focusedErrorBorder: _border(AppColors.danger, width: 1.5),
@@ -239,11 +244,11 @@ class AuthFooterLink extends StatelessWidget {
       children: [
         Text(
           question,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: kFontFamily,
             fontFamilyFallback: kFontFallback,
             fontSize: 13.5,
-            color: AppColors.textSecondary,
+            color: AppPalette.of(context).textSecondary,
           ),
         ),
         GestureDetector(

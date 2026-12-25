@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
@@ -18,8 +19,8 @@ class CreateScreen extends StatelessWidget {
       maxChildSize: 0.55,
       expand: false,
       builder: (context, scrollController) => Container(
-        decoration: const BoxDecoration(
-          color: AppColors.bg,
+        decoration: BoxDecoration(
+          color: AppPalette.of(context).bg,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
@@ -44,12 +45,12 @@ class CreateScreen extends StatelessWidget {
                     child: Center(
                       child: Text(
                         l10n.createTitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: kFontFamily,
                           fontFamilyFallback: kFontFallback,
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
+                          color: AppPalette.of(context).textPrimary,
                         ),
                       ),
                     ),

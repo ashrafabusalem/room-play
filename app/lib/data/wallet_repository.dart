@@ -1,5 +1,7 @@
 import '../core/api/api_client.dart';
 
+import 'package:flutter/foundation.dart';
+
 class CoinEntry {
   const CoinEntry({
     required this.reference,
@@ -36,6 +38,18 @@ class CoinWalletData {
 
 class WalletRepository {
   WalletRepository(this._api);
+
+  /// Account-scoped confirmed balances, never another user's room wallet.
+  static final _balanceChanges = _BalanceChanges();
+  static ValueNotifier<({String userId, int balance})?> get balanceChanges =>
+      _balanceChanges;
+
+  static void publishBalance(String? userId, int balance) {
+    if (userId != null) {
+      _balanceChanges.publish((userId: userId, balance: balance));
+    }
+  }
+
   final ApiClient _api;
   Future<CoinWalletData> wallet() async {
     final json = await _api.get('/wallet');
@@ -46,5 +60,19 @@ class WalletRepository {
           .map(CoinEntry.fromJson)
           .toList(),
     );
+  }
+}
+
+class _BalanceChanges extends ValueNotifier<({String userId, int balance})?> {
+  _BalanceChanges() : super(null);
+
+  void publish(({String userId, int balance}) confirmed) {
+    // A new confirmation can supersede an older in-flight account request,
+    // even if the amount matches the last notification.
+    if (value == confirmed) {
+      notifyListeners();
+    } else {
+      value = confirmed;
+    }
   }
 }

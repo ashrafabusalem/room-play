@@ -4,6 +4,7 @@ import '../core/api/api_client.dart';
 import '../core/api/api_config.dart';
 import 'models.dart';
 import 'gift_repository.dart';
+import 'room_music_repository.dart';
 
 class RoomRealtime {
   RoomRealtime({required this.token, required this.currentUserId});
@@ -18,6 +19,7 @@ class RoomRealtime {
     void Function(Room room) onRoom, {
     void Function(ChatMessage message)? onMessage,
     void Function(LiveGift gift)? onGift,
+    void Function(RoomMusicSnapshot snapshot)? onMusic,
   }) async {
     final api = ApiClient();
     final response = await api.get('/content');
@@ -34,7 +36,10 @@ class RoomRealtime {
       appKey: key,
       useTls: config['scheme'] == 'https',
       authEndpoint: ApiConfig.broadcastingAuthUrl,
-      authHeaders: () async => {'Authorization': 'Bearer $token'},
+      authHeaders: () async => {
+        'Authorization': 'Bearer $token',
+        'X-RoomPlay-Presence': 'foreground-v2',
+      },
     );
     _client = client;
     _subscription = client
@@ -52,6 +57,17 @@ class RoomRealtime {
               ChatMessage.fromJson(raw, currentUserId: currentUserId),
             );
           }
+        })
+        .listen('.room.music', (data) {
+          final raw = data['music'];
+          onMusic?.call(
+            RoomMusicSnapshot(
+              revision: (data['music_revision'] as num?)?.toInt() ?? 0,
+              music: raw is Map<String, dynamic>
+                  ? RoomMusic.fromJson(raw)
+                  : null,
+            ),
+          );
         })
         .listen('.room.gift', (data) {
           final raw = data['gift'];

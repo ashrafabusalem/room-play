@@ -6,16 +6,20 @@ import 'package:flutter/services.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../data/models.dart';
 import '../../games/ludo_game.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../auth/auth_controller.dart';
 import 'ludo_painter.dart';
+import 'game_invite_button.dart';
+import 'game_reward_notice.dart';
 
 class LudoScreen extends StatefulWidget {
-  const LudoScreen({super.key, this.room});
+  const LudoScreen({super.key, this.room, this.spectatorOnly = false});
   final Room? room;
+  final bool spectatorOnly;
 
   @override
   State<LudoScreen> createState() => _LudoScreenState();
@@ -61,6 +65,7 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
   int? get _myIndex => _session?['my_index'] as int?;
   List<dynamic> get _players => _session?['players'] as List? ?? const [];
   bool get _canPlay =>
+      !widget.spectatorOnly &&
       !_busy &&
       _movingToken == null &&
       !_diceAnimation.isAnimating &&
@@ -71,7 +76,8 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
               _myIndex == _game.turn) &&
       _game.winner == null;
   bool get _roomHost =>
-      widget.room?.members.any((u) => u.isMe && u.isHost) ?? false;
+      widget.room?.members.any((u) => u.isMe && (u.isHost || u.isModerator)) ??
+      false;
 
   @override
   void didChangeDependencies() {
@@ -151,6 +157,7 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _command(String command, {int? token}) async {
+    if (widget.spectatorOnly) return;
     if (_busy || _movingToken != null || _diceAnimation.isAnimating) return;
     _generation++;
     setState(() {
@@ -297,10 +304,12 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: AppPalette.of(context).bg,
       appBar: AppBar(
         title: Text(l.ludoTitle),
         actions: [
+          if (widget.room != null && !widget.spectatorOnly)
+            GameInviteButton(roomId: widget.room!.id, game: 'ludo'),
           IconButton(
             tooltip: l.ludoRulesTitle,
             icon: const Icon(Icons.info_outline),
@@ -336,6 +345,7 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
                     _lobby(l)
                   else ...[
                     _playersPanel(l),
+                    GameRewardNotice(session: _session),
                     const SizedBox(height: 20),
                     _board(l),
                     const SizedBox(height: 24),
@@ -376,18 +386,18 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
       Text(
         l.ludoLobbyBody,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: AppColors.textSecondary),
+        style: TextStyle(color: AppPalette.of(context).textSecondary),
       ),
       const SizedBox(height: 24),
       if (_session != null) ...[
         _playersPanel(l),
         const SizedBox(height: 20),
-        if (!_isPlayer && _players.length < 4)
+        if (!widget.spectatorOnly && !_isPlayer && _players.length < 4)
           FilledButton(
             onPressed: _busy || _error ? null : () => _command('join'),
             child: Text(l.ludoJoin),
           ),
-        if (_isHost)
+        if (_isHost && !widget.spectatorOnly)
           FilledButton(
             onPressed:
                 _busy || _error || _players.length < 2 || _players.length > 4
@@ -397,12 +407,12 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
           )
         else
           Text(l.ludoWaitingHost, textAlign: TextAlign.center),
-        if (_isHost)
+        if (_isHost && !widget.spectatorOnly)
           TextButton(
             onPressed: _busy || _error ? null : _endGame,
             child: Text(l.ludoEndGame),
           ),
-      ] else if (_roomHost)
+      ] else if (_roomHost && !widget.spectatorOnly)
         FilledButton(
           onPressed: _busy || _error ? null : () => _command('create'),
           child: Text(l.ludoCreate),
@@ -436,7 +446,7 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
                   width: 1.5,
                   color: (_local || _status != 'lobby') && _game.turn == p
                       ? LudoPainter.colors[p]
-                      : AppColors.line,
+                      : AppPalette.of(context).line,
                 ),
               ),
               child: Row(
@@ -464,8 +474,8 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
                             l.ludoHomeCount(
                               _game.tokens[p].where((v) => v == 57).length,
                             ),
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
+                            style: TextStyle(
+                              color: AppPalette.of(context).textSecondary,
                               fontSize: 12,
                             ),
                           ),
@@ -543,7 +553,7 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
         button: true,
         label: l.ludoMoveToken(token + 1),
         child: Material(
-          color: AppColors.textPrimary.withValues(alpha: 0),
+          color: AppPalette.of(context).textPrimary.withValues(alpha: 0),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => _move(token),
@@ -579,7 +589,7 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: AppPalette.of(context).textSecondary),
           ),
         const SizedBox(height: 18),
         if (winner == null && !ended) ...[
@@ -600,7 +610,7 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
                     width: 76,
                     height: 76,
                     decoration: BoxDecoration(
-                      color: AppColors.textPrimary,
+                      color: AppPalette.of(context).textPrimary,
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
@@ -638,7 +648,7 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
           const SizedBox(height: 20),
           Text(
             l.ludoLocalPractice,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: AppPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -658,12 +668,18 @@ class _LudoScreenState extends State<LudoScreen> with TickerProviderStateMixin {
             child: Text(l.ludoNewGame),
           ),
         ],
-        if (!_local && _status == 'finished' && _isHost)
+        if (!_local &&
+            _status == 'finished' &&
+            _isHost &&
+            !widget.spectatorOnly)
           FilledButton(
             onPressed: _busy || _error ? null : () => _command('create'),
             child: Text(l.ludoNewGame),
           ),
-        if (!_local && _status != 'finished' && _isHost)
+        if (!_local &&
+            _status != 'finished' &&
+            _isHost &&
+            !widget.spectatorOnly)
           TextButton(
             onPressed: _busy || _error ? null : _endGame,
             child: Text(l.ludoEndGame),

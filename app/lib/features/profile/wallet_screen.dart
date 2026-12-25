@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/wallet_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -28,6 +29,12 @@ class _WalletScreenState extends State<WalletScreen> {
   Future<void> _load() async {
     try {
       final wallet = await WalletRepository(AuthScope.of(context).api).wallet();
+      if (mounted) {
+        WalletRepository.publishBalance(
+          AuthScope.of(context).publicId,
+          wallet.balance,
+        );
+      }
       if (mounted) setState(() => _wallet = wallet);
     } catch (_) {}
   }
@@ -67,8 +74,8 @@ class _WalletScreenState extends State<WalletScreen> {
                         ),
                         Text(
                           l10n.profileCoinBalance,
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
+                          style: TextStyle(
+                            color: AppPalette.of(context).textSecondary,
                           ),
                         ),
                       ],
@@ -86,7 +93,9 @@ class _WalletScreenState extends State<WalletScreen> {
                       child: Text(
                         l10n.walletEmpty,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textSecondary),
+                        style: TextStyle(
+                          color: AppPalette.of(context).textSecondary,
+                        ),
                       ),
                     )
                   else
@@ -144,6 +153,9 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   String _entryTitle(BuildContext context, CoinEntry entry) {
+    if (entry.type == 'game_reward') {
+      return AppLocalizations.of(context).gameRewardHistory;
+    }
     if (entry.type != 'gift_sent' && entry.type != 'gift_received') {
       return entry.description;
     }

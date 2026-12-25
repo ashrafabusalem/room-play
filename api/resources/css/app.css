@@ -20,4 +20,32 @@
     .admin-secondary { @apply inline-flex items-center justify-center rounded-xl border border-[#2a3140] bg-[#1f2532] px-5 py-3 text-sm font-semibold text-white transition hover:border-[#634bf7]; }
     .admin-danger { @apply inline-flex items-center justify-center rounded-xl bg-[#e5484d]/15 px-5 py-3 text-sm font-semibold text-[#ff8589] transition hover:bg-[#e5484d]/25; }
     .admin-badge { @apply inline-flex rounded-full px-2.5 py-1 text-xs font-semibold; }
+    .admin-list-toolbar { @apply mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between; }
+    .admin-filter-form { @apply mb-6 grid gap-3 sm:flex sm:items-center; }
+    .admin-table { @apply w-full text-left text-sm; }
+}
+
+.admin-mobile-menu summary { list-style: none; }
+.admin-mobile-menu summary::-webkit-details-marker { display: none; }
+
+@media (max-width: 639px) {
+    .admin-card { padding: 1rem; }
+    .admin-card:has(> .admin-table) { padding: 0; }
+    .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; width: 100%; min-width: 0; }
+    .admin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+    .admin-table tbody { border: 0; }
+    .admin-table tr { padding: .85rem 1rem; border-bottom: 1px solid #2a3140; }
+    .admin-table tr:last-child { border-bottom: 0; }
+    .admin-table td { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; padding: .3rem 0; text-align: right; overflow-wrap: anywhere; }
+    .admin-table td::before { content: attr(data-label); flex: 0 0 5.7rem; text-align: left; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #9ca3ae; }
+    .admin-table td[data-label=""]::before, .admin-table td[colspan]::before { display: none; }
+    .admin-table td:first-child:not([colspan]) { display: block; text-align: left; padding-bottom: .65rem; }
+    .admin-table td:first-child:not([colspan])::before { display: block; margin-bottom: .25rem; }
+    .admin-table td[colspan] { display: block; padding: 1.5rem .25rem; text-align: center; }
+    .admin-filter-form .admin-input { max-width: none; }
+    .admin-input[type="file"] { max-width: 100%; }
+}
+
+@media (min-width: 640px) {
+    .admin-table { min-width: 680px; }
 }

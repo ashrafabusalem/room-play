@@ -24,16 +24,43 @@ void resolve(
 }
 
 void main() {
+  test('2v2 partners share groups and alternate shots', () {
+    final rules = PoolRules()
+      ..playerCount = 4
+      ..breakShot = false;
+    resolve(rules, pots: [1], hit: 1);
+    expect(rules.groupFor(0), PoolGroup.solids);
+    expect(rules.groupFor(2), PoolGroup.solids);
+    expect(rules.groupFor(1), PoolGroup.stripes);
+    expect(rules.groupFor(3), PoolGroup.stripes);
+    expect(rules.player, 2);
+    resolve(rules, hit: 1);
+    expect(rules.player, 3);
+    resolve(rules, pots: [9], hit: 9);
+    expect(rules.player, 1);
+    resolve(rules, hit: 1);
+    expect(rules.foul, PoolFoul.wrongBall);
+    expect(rules.player, 2);
+    expect(rules.ballInHand, isTrue);
+
+    rules
+      ..player = 3
+      ..ballInHand = false;
+    resolve(rules, before: {8}, pots: [8], hit: 8, called: 2, pocket: 2);
+    expect(rules.winner, 1);
+  });
   test('room replay matches PHP authoritative simulation reference', () {
     // PoolSimulation::shoot(initialState(), .01, .8, .2, -.3).
-    final table=PoolTable(match:true);
-    table.shoot(.01,.8,spin:const Offset(.2,-.3));
-    for(var i=0;i<7200;i++) { table.step(1/240); }
-    expect(table.cue.position.dx,closeTo(582.2995092427714,.001));
-    expect(table.cue.position.dy,closeTo(326.2616242963344,.001));
-    expect(table.rules.player,1);
-    expect(table.rules.foul,PoolFoul.illegalBreak);
-    expect(table.rules.ballInHand,true);
+    final table = PoolTable(match: true);
+    table.shoot(.01, .8, spin: const Offset(.2, -.3));
+    for (var i = 0; i < 7200; i++) {
+      table.step(1 / 240);
+    }
+    expect(table.cue.position.dx, closeTo(582.2995092427714, .001));
+    expect(table.cue.position.dy, closeTo(326.2616242963344, .001));
+    expect(table.rules.player, 1);
+    expect(table.rules.foul, PoolFoul.illegalBreak);
+    expect(table.rules.ballInHand, true);
   });
   test('break stays open and legal pot retains turn', () {
     final r = PoolRules();
@@ -115,9 +142,7 @@ void main() {
     },
   );
   test('simulation is consistent at 30, 60 and 120 frames per second', () {
-    final tables = [
-      for (var i = 0; i < 3; i++) PoolTable(),
-    ];
+    final tables = [for (var i = 0; i < 3; i++) PoolTable()];
     for (var index = 0; index < 3; index++) {
       final fps = [30, 60, 120][index];
       tables[index].shoot(.01, .85);

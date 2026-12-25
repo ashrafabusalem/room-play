@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../data/models.dart';
 import '../../data/social_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -8,9 +9,14 @@ import '../../widgets/common.dart';
 import '../auth/auth_controller.dart';
 
 class PrivacySafetyScreen extends StatefulWidget {
-  const PrivacySafetyScreen({super.key, required this.messagePrivacy});
+  const PrivacySafetyScreen({
+    super.key,
+    required this.messagePrivacy,
+    this.showOnlineStatus = true,
+  });
 
   final String messagePrivacy;
+  final bool showOnlineStatus;
 
   @override
   State<PrivacySafetyScreen> createState() => _PrivacySafetyScreenState();
@@ -20,6 +26,8 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
   late String _privacy = widget.messagePrivacy;
   List<AppUser>? _blocked;
   bool _saving = false;
+  late bool _showOnline = widget.showOnlineStatus;
+  bool _savingOnline = false;
 
   SocialRepository get _repository =>
       SocialRepository(AuthScope.of(context).api);
@@ -51,6 +59,26 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
       if (mounted) setState(() => _privacy = previous);
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _setOnlinePrivacy(bool value) async {
+    final previous = _showOnline;
+    setState(() {
+      _showOnline = value;
+      _savingOnline = true;
+    });
+    try {
+      await _repository.updateOnlinePrivacy(value);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _showOnline = previous);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingOnline = false);
     }
   }
 
@@ -86,6 +114,19 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          Material(
+            color: AppPalette.of(context).surface,
+            borderRadius: BorderRadius.circular(16),
+            child: SwitchListTile.adaptive(
+              key: const Key('online-privacy-switch'),
+              secondary: const Icon(Icons.circle_outlined),
+              title: Text(l10n.privacyOnlineTitle),
+              subtitle: Text(l10n.privacyOnlineHint),
+              value: _showOnline,
+              onChanged: _savingOnline ? null : _setOnlinePrivacy,
+            ),
+          ),
+          const SizedBox(height: 24),
           Text(
             l10n.profileMessagePrivacy,
             style: Theme.of(context).textTheme.titleMedium,
@@ -93,7 +134,7 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
           const SizedBox(height: 6),
           Text(
             l10n.privacyMessagesDescription,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: AppPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -130,7 +171,7 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
           const SizedBox(height: 6),
           Text(
             l10n.privacyBlockedDescription,
-            style: const TextStyle(color: AppColors.textSecondary),
+            style: TextStyle(color: AppPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 12),
           if (_blocked == null)
@@ -145,7 +186,7 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
             )
           else
             Material(
-              color: AppColors.surface,
+              color: AppPalette.of(context).surface,
               borderRadius: BorderRadius.circular(16),
               clipBehavior: Clip.antiAlias,
               child: Column(

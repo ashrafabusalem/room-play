@@ -9,6 +9,7 @@ use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Http\Request;
 
 class RoomStateChanged implements ShouldBroadcast
 {
@@ -25,6 +26,14 @@ class RoomStateChanged implements ShouldBroadcast
 
     public function broadcastWith(): array
     {
-        return ['room' => (new RoomResource($this->room))->resolve()];
+        // A shared channel must not broadcast the acting user's membership,
+        // pending-request state or private wallet to other occupants.
+        $request = Request::create('/', 'GET');
+        $request->setUserResolver(fn () => null);
+        $room = (new RoomResource($this->room))->resolve($request);
+        unset($room['is_group_member'], $room['group_join_request_status'],
+            $room['group_join_request_pending'], $room['group_invitation_pending'],
+            $room['group_join_request_count']);
+        return ['room' => $room];
     }
 }

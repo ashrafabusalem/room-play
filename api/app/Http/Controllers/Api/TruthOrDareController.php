@@ -26,7 +26,7 @@ class TruthOrDareController extends Controller
     public function store(Request $request, Room $room): JsonResponse
     {
         $this->member($request, $room);
-        abort_unless($room->host_user_id === $request->user()->id, 403, 'Only the room host can create a game.');
+        abort_unless(\App\Services\RoomPermissions::manageGames($room, $request->user()), 403, 'Only the room owner or a moderator can create a game.');
         $session = GameSession::firstOrCreate(
             ['room_id' => $room->id, 'game' => 'truth_or_dare', 'status' => 'lobby'],
             ['host_user_id' => $request->user()->id],
@@ -37,7 +37,7 @@ class TruthOrDareController extends Controller
     public function start(Request $request, GameSession $session): JsonResponse
     {
         $this->participantRoom($request, $session);
-        abort_unless($session->host_user_id === $request->user()->id && $session->status === 'lobby', 403);
+        abort_unless(\App\Services\RoomPermissions::manageGames($session->room, $request->user()) && $session->status === 'lobby', 403);
         $seatUsers = $session->room->seats()->whereNotNull('user_id')->orderBy('position')->pluck('user_id')->unique()->values();
         abort_if($seatUsers->count() < 2, 422, 'At least two seated players are required.');
         DB::transaction(function () use ($session, $seatUsers) {
@@ -66,9 +66,9 @@ class TruthOrDareController extends Controller
 
     public function next(Request $request, GameSession $session): JsonResponse
     {
-        $this->participant($request, $session);
+        $this->participantRoom($request, $session);
         abort_unless($session->status === 'active', 409);
-        abort_unless($session->current_player_id === $request->user()->id || $session->host_user_id === $request->user()->id, 403);
+        abort_unless($session->current_player_id === $request->user()->id || \App\Services\RoomPermissions::manageGames($session->room, $request->user()), 403);
         $players = $session->players()->get();
         $current = $players->search(fn($p)=>$p->user_id === $session->current_player_id);
         $next = $players[(($current === false ? 0 : $current + 1) % $players->count())];
@@ -80,7 +80,7 @@ class TruthOrDareController extends Controller
     public function finish(Request $request, GameSession $session): JsonResponse
     {
         $this->participantRoom($request, $session);
-        abort_unless($session->host_user_id === $request->user()->id, 403);
+        abort_unless(\App\Services\RoomPermissions::manageGames($session->room, $request->user()), 403);
         $session->update(['status'=>'finished','finished_at'=>now(),'current_player_id'=>null,'current_prompt_id'=>null]);
         $this->broadcast($session);
         return response()->json(['session'=>$this->state($request,$session->refresh())]);
@@ -92,7 +92,7 @@ class TruthOrDareController extends Controller
         $arabic = str_starts_with(strtolower((string)$request->header('Accept-Language')), 'ar');
         return [
             'id'=>$session->public_id,'room_id'=>$session->room->public_id,'status'=>$session->status,'turn_number'=>$session->turn_number,
-            'is_host'=>$session->host_user_id===$request->user()->id,'is_my_turn'=>$session->current_player_id===$request->user()->id,
+            'is_host'=>\App\Services\RoomPermissions::manageGames($session->room, $request->user()),'is_my_turn'=>$session->current_player_id===$request->user()->id,
             'current_player_id'=>$session->currentPlayer?->public_id,
             'current_prompt'=>$session->currentPrompt ? ['type'=>$session->currentPrompt->type,'text'=>$arabic?$session->currentPrompt->text_ar:$session->currentPrompt->text_en] : null,
             'players'=>$session->players->map(fn($p)=>['id'=>$p->user->public_id,'name'=>$p->user->name,'level'=>$p->user->level,'avatar_url'=>$p->user->avatarUrl(),'position'=>$p->position])->values(),

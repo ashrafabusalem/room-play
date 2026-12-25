@@ -3,35 +3,89 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models.dart';
 import '../../data/direct_message_repository.dart';
 import '../../data/social_repository.dart';
 import '../auth/auth_controller.dart';
 import 'conversation_screen.dart';
+import 'group_editor_screen.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
+import '../profile/add_friend_screen.dart';
+import '../profile/public_profile_screen.dart';
+import '../profile/social_hub_screen.dart';
 
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, this.onUnreadChanged});
+  const MessagesScreen({super.key, this.onUnreadChanged, this.active = true});
   final ValueChanged<int>? onUnreadChanged;
+  final bool active;
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
 }
 
 class _MessagesScreenState extends State<MessagesScreen> {
+  final _search = TextEditingController();
   List<Conversation> _items = [];
+  List<FriendSuggestion> _suggestions = const [];
+  final Set<String> _requestedFriends = {};
+  final Set<String> _sendingFriendRequests = {};
+  int _pendingRequests = 0;
   bool _loaded = false;
+  bool _refreshing = false;
+  bool _suggestionsLoading = false;
+  DateTime? _suggestionsCheckedAt;
+  int _suggestionsRequest = 0;
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    SocialRepository.friendshipChanges.addListener(_refreshSuggestions);
+  }
+
+  @override
+  void dispose() {
+    SocialRepository.friendshipChanges.removeListener(_refreshSuggestions);
+    _refreshTimer?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_loaded) return;
     _loaded = true;
+    if (widget.active) _startRefreshing();
+  }
+
+  @override
+  void didUpdateWidget(covariant MessagesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    if (widget.active) {
+      _suggestionsCheckedAt = null;
+      _startRefreshing();
+    } else {
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+    }
+  }
+
+  void _startRefreshing() {
     unawaited(_load());
+    _refreshTimer ??= Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_load()),
+    );
   }
 
   Future<void> _load() async {
+    if (_refreshing) return;
+    _refreshing = true;
     final a = AuthScope.of(context);
     try {
       final v = await DirectMessageRepository(
@@ -41,8 +95,198 @@ class _MessagesScreenState extends State<MessagesScreen> {
       if (mounted) {
         setState(() => _items = v);
         widget.onUnreadChanged?.call(v.fold(0, (n, c) => n + c.unread));
+        if (v.length < 3) unawaited(_loadSuggestions());
       }
     } catch (_) {}
+    try {
+      final requests = await SocialRepository(a.api).friendRequests();
+      if (mounted) setState(() => _pendingRequests = requests.length);
+    } catch (_) {
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  void _refreshSuggestions() {
+    if (widget.active && _items.length < 3) {
+      unawaited(_loadSuggestions(refresh: true));
+    }
+  }
+
+  Future<void> _loadSuggestions({bool refresh = false}) async {
+    final checkedAt = _suggestionsCheckedAt;
+    if (!refresh &&
+        (_suggestionsLoading ||
+            (checkedAt != null &&
+                DateTime.now().difference(checkedAt) <
+                    const Duration(seconds: 30)))) {
+      return;
+    }
+    final request = ++_suggestionsRequest;
+    _suggestionsLoading = true;
+    try {
+      final suggestions = await SocialRepository(AuthScope.of(context).api)
+          .peopleSuggestions();
+      if (mounted && request == _suggestionsRequest) {
+        setState(() => _suggestions = suggestions);
+      }
+    } catch (_) {
+      // Keep the last useful suggestions when discovery is unavailable.
+    } finally {
+      if (mounted && request == _suggestionsRequest) {
+        setState(() {
+          _suggestionsCheckedAt = DateTime.now();
+          _suggestionsLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _addSuggestedFriend(AppUser user) async {
+    if (_requestedFriends.contains(user.id) ||
+        _sendingFriendRequests.contains(user.id)) {
+      return;
+    }
+    setState(() => _sendingFriendRequests.add(user.id));
+    try {
+      await SocialRepository(AuthScope.of(context).api)
+          .sendFriendRequest(user.id);
+      if (!mounted) return;
+      setState(() => _requestedFriends.add(user.id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).socialRequestSent)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).socialRequestUnavailable),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _sendingFriendRequests.remove(user.id));
+    }
+  }
+
+  Future<void> _openAddFriend() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const AddFriendScreen()),
+    );
+    if (mounted) await _loadSuggestions(refresh: true);
+  }
+
+  Future<void> _openSuggestedProfile(AppUser user) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PublicProfileScreen(userId: user.id),
+      ),
+    );
+    if (mounted) await _loadSuggestions(refresh: true);
+  }
+
+  Widget _discoverySection(AppLocalizations l, {required bool noMessages}) {
+    final people = _suggestions.take(6).toList();
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AppSizes.gutter,
+        18,
+        AppSizes.gutter,
+        28,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (noMessages) ...[
+            Text(
+              l.messagesDiscoverEmpty,
+              style: TextStyle(color: AppPalette.of(context).textSecondary),
+            ),
+            const SizedBox(height: 20),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l.homeFindFriends,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              TextButton(
+                onPressed: _openAddFriend,
+                child: Text(l.actionSeeAll),
+              ),
+            ],
+          ),
+          if (_suggestionsLoading && people.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (people.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                l.homeOtherPeopleEmpty,
+                style: TextStyle(color: AppPalette.of(context).textSecondary),
+              ),
+            )
+          else
+            for (final suggestion in people)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Material(
+                  color: AppPalette.of(context).surfaceAlt,
+                  borderRadius: BorderRadius.circular(16),
+                  child: ListTile(
+                    key: ValueKey('messages-suggestion-${suggestion.user.id}'),
+                    contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                      12,
+                      4,
+                      8,
+                      4,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    leading: AvatarCircle(user: suggestion.user, size: 44),
+                    title: Text(
+                      suggestion.user.name,
+                      textDirection: directionOf(suggestion.user.name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(l.searchUserId(suggestion.user.id)),
+                    onTap: () => _openSuggestedProfile(suggestion.user),
+                    trailing: TextButton(
+                      onPressed:
+                          _requestedFriends.contains(suggestion.user.id) ||
+                              _sendingFriendRequests.contains(
+                                suggestion.user.id,
+                              )
+                          ? null
+                          : () => _addSuggestedFriend(suggestion.user),
+                      child: Text(
+                        _requestedFriends.contains(suggestion.user.id)
+                            ? l.socialRequested
+                            : l.socialAddFriend,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openFriends({bool requests = false}) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SocialHubScreen(initialTab: requests ? 3 : 0),
+      ),
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _newChat() async {
@@ -119,7 +363,19 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final conversations = _items;
+    final l = AppLocalizations.of(context);
+    final query = _search.text.trim().toLowerCase();
+    final conversations = query.isEmpty
+        ? _items
+        : _items
+              .where(
+                (item) =>
+                    item.name.toLowerCase().contains(query) ||
+                    item.preview.toLowerCase().contains(query),
+              )
+              .toList();
+    final showRequests = query.isEmpty;
+    final showSuggestions = query.isEmpty && _items.length < 3;
 
     return SafeArea(
       bottom: false,
@@ -127,38 +383,83 @@ class _MessagesScreenState extends State<MessagesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: const EdgeInsetsDirectional.fromSTEB(
               AppSizes.gutter,
+              8,
               12,
-              AppSizes.gutter,
-              0,
+              4,
             ),
             child: Row(
               children: [
-                Text(
-                  AppLocalizations.of(context).messagesTitle,
-                  style: Theme.of(context).textTheme.displaySmall,
+                Expanded(
+                  child: Text(
+                    l.messagesTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 ),
-                const Spacer(),
-                CircleIconButton(
-                  icon: Icons.add_rounded,
-                  background: Colors.transparent,
-                  size: 36,
-                  iconSize: 26,
-                  onTap: _newChat,
+                IconButton(
+                  tooltip: l.socialFriends,
+                  onPressed: _openFriends,
+                  icon: const Icon(Icons.people_alt_outlined, size: 24),
+                ),
+                IconButton(
+                  key: const ValueKey('messages-new-group'),
+                  tooltip: l.groupNew,
+                  icon: const Icon(Icons.group_add_outlined),
+                  onPressed: () async {
+                    final conversation = await Navigator.push<Conversation>(
+                      context,
+                      MaterialPageRoute<Conversation>(
+                        builder: (_) => const GroupEditorScreen(),
+                      ),
+                    );
+                    if (!context.mounted || conversation == null) return;
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ConversationScreen(conversation: conversation),
+                      ),
+                    );
+                    if (mounted) await _load();
+                  },
+                ),
+                Tooltip(
+                  message: l.messagesNewChat,
+                  child: FilledButton.icon(
+                    key: const ValueKey('messages-compose'),
+                    onPressed: _newChat,
+                    icon: const Icon(Icons.edit_square, size: 18),
+                    label: Text(
+                      l.messagesNewChat,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(48, 36),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSizes.gutter),
             child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: AppLocalizations.of(context).actionSearch,
-                prefixIcon: const Icon(
+                hintText: l.messagesSearchHint,
+                prefixIcon: Icon(
                   Icons.search_rounded,
-                  color: AppColors.textTertiary,
+                  color: AppPalette.of(context).textTertiary,
                 ),
               ),
             ),
@@ -167,19 +468,71 @@ class _MessagesScreenState extends State<MessagesScreen> {
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.only(bottom: 24),
-              itemCount: conversations.length,
-              itemBuilder: (context, i) => _ConversationRow(
-                conversation: conversations[i],
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          ConversationScreen(conversation: conversations[i]),
+              itemCount:
+                  conversations.length +
+                  (showRequests ? 1 : 0) +
+                  (showSuggestions || conversations.isEmpty ? 1 : 0),
+              itemBuilder: (context, i) {
+                if (showRequests && i == 0) {
+                  return ListTile(
+                    key: const ValueKey('messages-friend-requests'),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSizes.gutter,
+                      vertical: 4,
+                    ),
+                    leading: const CircleAvatar(
+                      backgroundColor: AppColors.accent,
+                      child: Icon(
+                        Icons.person_add_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    title: Text(
+                      _pendingRequests == 0
+                          ? l.socialRequests
+                          : '${l.socialRequests} ($_pendingRequests)',
+                    ),
+                    trailing: Icon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? Icons.chevron_left_rounded
+                          : Icons.chevron_right_rounded,
+                    ),
+                    onTap: () => _openFriends(requests: true),
+                  );
+                }
+                final index = i - (showRequests ? 1 : 0);
+                if (index >= conversations.length) {
+                  if (showSuggestions) {
+                    return _discoverySection(
+                      l,
+                      noMessages: conversations.isEmpty,
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      query.isEmpty ? l.messagesEmpty : l.messagesSearchEmpty,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppPalette.of(context).textSecondary,
+                      ),
                     ),
                   );
-                  await _load();
-                },
-              ),
+                }
+                return _ConversationRow(
+                  conversation: conversations[index],
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ConversationScreen(
+                          conversation: conversations[index],
+                        ),
+                      ),
+                    );
+                    await _load();
+                  },
+                );
+              },
             ),
           ),
         ],
@@ -201,6 +554,7 @@ class _ConversationRow extends StatelessWidget {
       id: c.userId ?? c.id,
       name: c.name,
       avatarUrl: c.avatarUrl,
+      avatarFrame: c.avatarFrame,
     );
 
     return InkWell(
@@ -212,7 +566,10 @@ class _ConversationRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            AvatarCircle(user: user, size: 48),
+            if (c.isGroup)
+              const CircleAvatar(radius: 24, child: Icon(Icons.groups_rounded))
+            else
+              AvatarCircle(user: user, size: 48),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -226,12 +583,12 @@ class _ConversationRow extends StatelessWidget {
                           textDirection: directionOf(c.name),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: kFontFamily,
                             fontFamilyFallback: kFontFallback,
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                            color: AppPalette.of(context).textPrimary,
                           ),
                         ),
                       ),
@@ -249,10 +606,10 @@ class _ConversationRow extends StatelessWidget {
                   Row(
                     children: [
                       if (c.isVoiceNote) ...[
-                        const Icon(
+                        Icon(
                           Icons.mic_rounded,
                           size: 13,
-                          color: AppColors.textSecondary,
+                          color: AppPalette.of(context).textSecondary,
                         ),
                         const SizedBox(width: 3),
                       ],
@@ -271,11 +628,11 @@ class _ConversationRow extends StatelessWidget {
                               : directionOf(c.preview),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: kFontFamily,
                             fontFamilyFallback: kFontFallback,
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: AppPalette.of(context).textSecondary,
                           ),
                         ),
                       ),
@@ -290,11 +647,11 @@ class _ConversationRow extends StatelessWidget {
               children: [
                 Text(
                   c.time,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: kFontFamily,
                     fontFamilyFallback: kFontFallback,
                     fontSize: 11,
-                    color: AppColors.textTertiary,
+                    color: AppPalette.of(context).textTertiary,
                   ),
                 ),
                 const SizedBox(height: 6),

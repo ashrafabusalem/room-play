@@ -10,16 +10,19 @@ class GiftItem {
     required this.name,
     required this.emoji,
     required this.price,
+    this.animation,
   });
   final int id;
   final String name;
   final String emoji;
   final int price;
+  final String? animation;
   factory GiftItem.fromJson(Map<String, dynamic> j) => GiftItem(
     id: (j['id'] as num).toInt(),
     name: j['name'] as String? ?? '',
     emoji: j['emoji'] as String? ?? '🎁',
     price: (j['price'] as num).toInt(),
+    animation: j['animation'] as String?,
   );
 }
 
@@ -30,13 +33,23 @@ class LiveGift {
     required this.nameAr,
     required this.senderName,
     required this.recipientName,
+    this.animation,
   });
   final String emoji;
   final String nameEn;
   final String nameAr;
   final String senderName;
   final String recipientName;
+  final String? animation;
   String name(String languageCode) => languageCode == 'ar' ? nameAr : nameEn;
+  factory LiveGift.fromMessage(ChatMessage message) => LiveGift(
+    emoji: message.giftEmoji ?? '🎁',
+    nameEn: message.giftNameEn ?? message.text,
+    nameAr: message.giftNameAr ?? message.text,
+    senderName: message.sender?.name ?? '',
+    recipientName: message.giftRecipientName ?? '',
+    animation: message.giftAnimation,
+  );
   factory LiveGift.fromJson(Map<String, dynamic> json) {
     final sender = json['sender'] as Map<String, dynamic>? ?? {};
     final recipient = json['recipient'] as Map<String, dynamic>? ?? {};
@@ -46,6 +59,7 @@ class LiveGift {
       nameAr: json['name_ar'] as String? ?? '',
       senderName: sender['name'] as String? ?? '',
       recipientName: recipient['name'] as String? ?? '',
+      animation: json['animation'] as String?,
     );
   }
 }

@@ -28,6 +28,10 @@ class SettingController extends Controller
             'minimum_android_version' => ['nullable', 'regex:/^\d+(\.\d+){0,3}$/', 'max:30'],
             'minimum_ios_version' => ['nullable', 'regex:/^\d+(\.\d+){0,3}$/', 'max:30'],
             'room_reward_gold' => ['sometimes', 'required', 'integer', 'min:1', 'max:100000'],
+            'game_winner_gold' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000'],
+            'game_completion_gold' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000'],
+            'game_reward_daily_limit' => ['sometimes', 'required', 'integer', 'min:0', 'max:100'],
+            'game_reward_min_seconds' => ['sometimes', 'required', 'integer', 'min:30', 'max:3600'],
             'room_reward_cooldown_minutes' => ['sometimes', 'required', 'integer', 'min:1', 'max:10080'],
         ]);
         $data['registration_enabled'] = $request->boolean('registration_enabled');

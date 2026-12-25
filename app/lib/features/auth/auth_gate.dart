@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../shell/main_shell.dart';
 import 'auth_controller.dart';
 import 'login_screen.dart';
@@ -18,8 +18,8 @@ class AuthGate extends StatelessWidget {
     final auth = AuthScope.of(context);
 
     if (!auth.isRestored) {
-      return const Scaffold(
-        backgroundColor: AppColors.bg,
+      return Scaffold(
+        backgroundColor: AppPalette.of(context).bg,
         body: SizedBox.expand(),
       );
     }

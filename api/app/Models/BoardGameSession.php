@@ -14,7 +14,8 @@ class BoardGameSession extends Model
 
     protected function casts(): array
     {
-        return ['players' => 'array', 'state' => 'array', 'version' => 'integer'];
+        return ['players' => 'array', 'state' => 'array', 'version' => 'integer',
+            'started_at' => 'datetime', 'played_user_ids' => 'array', 'reward_policy' => 'array', 'reward_result' => 'array'];
     }
 
     protected static function booted(): void

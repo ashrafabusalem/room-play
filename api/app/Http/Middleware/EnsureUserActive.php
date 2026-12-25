@@ -17,9 +17,16 @@ class EnsureUserActive
             return new JsonResponse(['message' => 'This account is unavailable.'], 403);
         }
 
-        if ($request->user()) {
-            \Illuminate\Support\Facades\Cache::put('online:'.$request->user()->id, true, now()->addSeconds(45));
+        // Older APKs still infer presence from authenticated traffic. Newer
+        // clients identify themselves and send a foreground-only heartbeat.
+        if ($request->user() && $request->header('X-RoomPlay-Presence') !== 'foreground-v2') {
+            \Illuminate\Support\Facades\Cache::put(
+                'online:legacy:'.$request->user()->id,
+                true,
+                now()->addSeconds(45)
+            );
         }
+
         return $next($request);
     }
 }

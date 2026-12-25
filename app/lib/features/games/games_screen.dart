@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../widgets/arcade_frame.dart';
+import '../../core/theme/app_palette.dart';
 import '../../data/models.dart';
 import '../../data/room_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -44,7 +46,13 @@ extension CatalogDetails on CatalogGame {
 }
 
 class GamesScreen extends StatefulWidget {
-  const GamesScreen({super.key});
+  const GamesScreen({
+    super.key,
+    this.initialFilter = CatalogFilter.all,
+    this.game,
+  });
+  final CatalogFilter initialFilter;
+  final CatalogGame? game;
   @override
   State<GamesScreen> createState() => _GamesScreenState();
 }
@@ -53,11 +61,18 @@ class _GamesScreenState extends State<GamesScreen> {
   CatalogFilter _filter = CatalogFilter.all;
   String _query = '';
   @override
+  void initState() {
+    super.initState();
+    _filter = widget.initialFilter;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final games = CatalogGame.values
         .where(
           (g) =>
+              (widget.game == null || widget.game == g) &&
               ('${g.title(l)} ${g.name}').toLowerCase().contains(
                 _query.trim().toLowerCase(),
               ) &&
@@ -70,55 +85,58 @@ class _GamesScreenState extends State<GamesScreen> {
         )
         .toList();
     return Scaffold(
-      appBar: AppBar(title: Text(l.gamesTitle)),
+      appBar: AppBar(title: Text(widget.game?.title(l) ?? l.gamesTitle)),
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l.catalogIntro,
-                    style: const TextStyle(color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    decoration: InputDecoration(
-                      hintText: l.catalogSearch,
-                      prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
+            if (widget.game == null)
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.catalogIntro,
+                      style: TextStyle(
+                        color: AppPalette.of(context).textSecondary,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final f in CatalogFilter.values)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(end: 8),
-                            child: ChoiceChip(
-                              selected: _filter == f,
-                              onSelected: (_) => setState(() => _filter = f),
-                              label: Text(switch (f) {
-                                CatalogFilter.all => l.filterAll,
-                                CatalogFilter.board => l.filterBoard,
-                                CatalogFilter.party => l.filterParty,
-                                CatalogFilter.local => l.catalogLocal,
-                              }),
-                            ),
-                          ),
-                      ],
+                    const SizedBox(height: 12),
+                    TextField(
+                      onChanged: (v) => setState(() => _query = v),
+                      decoration: InputDecoration(
+                        hintText: l.catalogSearch,
+                        prefixIcon: const Icon(Icons.search),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final f in CatalogFilter.values)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: 8),
+                              child: ChoiceChip(
+                                selected: _filter == f,
+                                onSelected: (_) => setState(() => _filter = f),
+                                label: Text(switch (f) {
+                                  CatalogFilter.all => l.filterAll,
+                                  CatalogFilter.board => l.filterBoard,
+                                  CatalogFilter.party => l.filterParty,
+                                  CatalogFilter.local => l.catalogLocal,
+                                }),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: games.isEmpty
                   ? Center(child: Text(l.catalogNoResults))
@@ -135,9 +153,11 @@ class _GamesScreenState extends State<GamesScreen> {
                         final game = games[i];
                         return Container(
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
+                            color: AppPalette.of(context).surface,
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: AppColors.line),
+                            border: Border.all(
+                              color: AppPalette.of(context).line,
+                            ),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -174,8 +194,8 @@ class _GamesScreenState extends State<GamesScreen> {
                                 const SizedBox(height: 12),
                                 Text(
                                   game.description(l),
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
+                                  style: TextStyle(
+                                    color: AppPalette.of(context).textSecondary,
                                   ),
                                 ),
                                 const SizedBox(height: 14),
@@ -191,19 +211,35 @@ class _GamesScreenState extends State<GamesScreen> {
                                     spacing: 8,
                                     runSpacing: 8,
                                     children: [
-                                      FilledButton.icon(
-                                        onPressed: () => _open(game, true),
-                                        icon: const Icon(Icons.add),
-                                        label: Text(l.catalogCreate),
-                                      ),
-                                      OutlinedButton.icon(
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor:
-                                              AppColors.textPrimary,
+                                      ArcadeFrame(
+                                        radius: 999,
+                                        tint: AppColors.gold,
+                                        step: i % 4,
+                                        child: FilledButton.icon(
+                                          style: FilledButton.styleFrom(
+                                            minimumSize: const Size(64, 48),
+                                          ),
+                                          onPressed: () => _open(game, true),
+                                          icon: const Icon(Icons.add),
+                                          label: Text(l.catalogCreate),
                                         ),
-                                        onPressed: () => _open(game, false),
-                                        icon: const Icon(Icons.group_outlined),
-                                        label: Text(l.catalogJoin),
+                                      ),
+                                      ArcadeFrame(
+                                        radius: 999,
+                                        step: (i + 1) % 4,
+                                        child: OutlinedButton.icon(
+                                          style: OutlinedButton.styleFrom(
+                                            minimumSize: const Size(64, 48),
+                                            foregroundColor: AppPalette.of(
+                                              context,
+                                            ).textPrimary,
+                                          ),
+                                          onPressed: () => _open(game, false),
+                                          icon: const Icon(
+                                            Icons.group_outlined,
+                                          ),
+                                          label: Text(l.catalogJoin),
+                                        ),
                                       ),
                                       if (game.local)
                                         TextButton(
@@ -213,6 +249,9 @@ class _GamesScreenState extends State<GamesScreen> {
                                           onPressed: () =>
                                               Navigator.of(context).push(
                                                 MaterialPageRoute<void>(
+                                                  settings: const RouteSettings(
+                                                    name: '/games/local',
+                                                  ),
                                                   builder: (_) =>
                                                       game == CatalogGame.pool
                                                       ? const PoolScreen()
@@ -238,6 +277,7 @@ class _GamesScreenState extends State<GamesScreen> {
 
   void _open(CatalogGame game, bool create) => Navigator.of(context).push(
     MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/games/picker'),
       builder: (_) => GameRoomPicker(game: game, create: create),
     ),
   );
@@ -283,7 +323,9 @@ class _GameRoomPickerState extends State<GameRoomPicker> {
                     !r.isClosed &&
                     (!widget.create ||
                         (auth.publicId != null && r.hostId == auth.publicId) ||
-                        r.members.any((u) => u.isMe && u.isHost)),
+                        r.members.any(
+                          (u) => u.isMe && (u.isHost || u.isModerator),
+                        )),
               )
               .toList(),
         );
@@ -307,6 +349,7 @@ class _GameRoomPickerState extends State<GameRoomPicker> {
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: RouteSettings(name: '/games/${widget.game.name}'),
           builder: (_) => switch (widget.game) {
             CatalogGame.pool => RoomPoolScreen(room: joined),
             CatalogGame.ludo => LudoScreen(room: joined),

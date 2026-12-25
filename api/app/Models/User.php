@@ -22,6 +22,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'country_code',
     ];
 
     /**
@@ -47,6 +48,7 @@ class User extends Authenticatable
     protected $attributes = [
         'level' => 1,
         'dm_privacy' => 'everyone',
+        'show_online_status' => true,
     ];
 
     /**
@@ -59,9 +61,18 @@ class User extends Authenticatable
             'password' => 'hashed',
             'level' => 'integer',
             'is_admin' => 'boolean',
+            'show_online_status' => 'boolean',
             'blocked_at' => 'datetime',
             'must_change_password' => 'boolean',
         ];
+    }
+
+    public function isVisiblyOnline(): bool
+    {
+        return $this->show_online_status && !$this->blocked_at && !$this->trashed() && (
+            \Illuminate\Support\Facades\Cache::has('online:foreground:'.$this->id) ||
+            \Illuminate\Support\Facades\Cache::has('online:legacy:'.$this->id)
+        );
     }
 
     public function followers()
@@ -82,6 +93,17 @@ class User extends Authenticatable
     public function avatarUrl(): ?string
     {
         return $this->avatar_path ? asset('storage/'.$this->avatar_path) : null;
+    }
+
+    public function bannerUrl(): ?string
+    {
+        return $this->banner_path ? asset('storage/'.$this->banner_path) : null;
+    }
+
+    public function avatarFrame(): ?string
+    {
+        return $this->avatar_frame_key ? \Illuminate\Support\Facades\DB::table('cosmetics')
+            ->where('key', $this->avatar_frame_key)->where('enabled', true)->value('style') : null;
     }
 
     protected static function booted(): void

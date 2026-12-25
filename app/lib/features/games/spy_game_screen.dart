@@ -3,16 +3,23 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../data/models.dart';
 import '../../data/spy_game_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
 import '../auth/auth_controller.dart';
+import 'game_invite_button.dart';
 
 class SpyGameScreen extends StatefulWidget {
-  const SpyGameScreen({super.key, required this.room});
+  const SpyGameScreen({
+    super.key,
+    required this.room,
+    this.spectatorOnly = false,
+  });
   final Room room;
+  final bool spectatorOnly;
   @override
   State<SpyGameScreen> createState() => _SpyGameScreenState();
 }
@@ -22,8 +29,8 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
   Timer? _poll;
   bool _busy = false, _loaded = false;
   SpyGameRepository get _repo => SpyGameRepository(AuthScope.of(context).api);
-  bool get _amHost => widget.room.seats.any(
-    (s) => s.user?.isMe == true && s.user?.isHost == true,
+  bool get _amHost => widget.room.members.any(
+    (user) => user.isMe && (user.isHost || user.isModerator),
   );
   @override
   void didChangeDependencies() {
@@ -62,13 +69,18 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), s = _session;
     return Scaffold(
-      appBar: AppBar(title: Text(l.spyTitle)),
+      appBar: AppBar(
+        title: Text(l.spyTitle),
+        actions: widget.spectatorOnly
+            ? null
+            : [GameInviteButton(roomId: widget.room.id, game: 'spy')],
+      ),
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF25354D), AppColors.bg],
+            colors: [Color(0xFF25354D), AppPalette.of(context).bg],
           ),
         ),
         child: SafeArea(
@@ -93,7 +105,7 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
       const Text('🕵️', style: TextStyle(fontSize: 76)),
       Text(l.spyNoGame, textAlign: TextAlign.center),
       const SizedBox(height: 20),
-      if (_amHost)
+      if (_amHost && !widget.spectatorOnly)
         FilledButton(
           onPressed: _busy
               ? null
@@ -112,7 +124,7 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
       const SizedBox(height: 8),
       Text(l.spyLobbyBody, textAlign: TextAlign.center),
       const SizedBox(height: 20),
-      if (s.isHost)
+      if (s.isHost && !widget.spectatorOnly)
         FilledButton(
           onPressed: _busy ? null : () => _act(() => _repo.start(s.id)),
           child: Text(l.spyStart),
@@ -132,7 +144,9 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
         ),
         const SizedBox(height: 14),
         Text(
-          revealed
+          widget.spectatorOnly && !revealed
+              ? l.roomGameSpectating
+              : revealed
               ? l.spyRevealed(s.spy?.name ?? '')
               : (s.isSpy == true ? l.spyYouAreSpy : l.spyYourWord),
           textAlign: TextAlign.center,
@@ -155,7 +169,9 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
         ],
         const SizedBox(height: 18),
         Text(
-          revealed
+          widget.spectatorOnly && !revealed
+              ? l.roomGameSpectating
+              : revealed
               ? l.spyRoundFinished
               : (s.isSpy == true ? l.spyBlendIn : l.spyGiveClues),
           textAlign: TextAlign.center,
@@ -174,7 +190,7 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
               )
               .toList(),
         ),
-        if (s.isHost && !revealed) ...[
+        if (s.isHost && !revealed && !widget.spectatorOnly) ...[
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _busy ? null : () => _act(() => _repo.reveal(s.id)),

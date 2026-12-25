@@ -16,6 +16,7 @@ class GameRequestController extends Controller
     public function store(Request $request, Room $room): JsonResponse
     {
         $this->member($request, $room);
+        abort_unless(\App\Services\RoomPermissions::manageGames($room, $request->user()), 403, 'Only the room owner or a moderator can select a game.');
         abort_if($room->host_user_id === $request->user()->id, 422, 'The host can start a game directly.');
         $data = $request->validate(['game' => ['required', Rule::in(['spy', 'truth_or_dare', 'pool', 'ludo', 'cards'])]]);
         $gameRequest = GameRequest::firstOrCreate([
@@ -72,6 +73,6 @@ class GameRequestController extends Controller
     private function host(Request $request, Room $room): void
     {
         $this->member($request, $room);
-        abort_unless($room->host_user_id === $request->user()->id, 403);
+        abort_unless(\App\Services\RoomPermissions::manageGames($room, $request->user()), 403);
     }
 }

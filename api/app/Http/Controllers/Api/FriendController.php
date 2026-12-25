@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\FriendRequestArrived;
 use App\Http\Controllers\Controller;
 use App\Models\FriendRequest;
 use App\Models\User;
@@ -18,17 +19,18 @@ class FriendController extends Controller
         $rows = FriendRequest::where('status', 'accepted')
             ->where(fn ($q) => $q->where('requester_id', $id)->orWhere('addressee_id', $id))
             ->with(['requester', 'addressee'])->latest('responded_at')->get();
-        return response()->json(['friends' => $rows->map(function ($row) use ($id) {
-            $user = $row->requester_id === $id ? $row->addressee : $row->requester;
-            $online = !$user->blocked_at && \Illuminate\Support\Facades\Cache::has('online:'.$user->id);
+        $friends = $rows->map(fn (FriendRequest $row) => $row->requester_id === $id ? $row->addressee : $row->requester)
+            ->filter(fn (?User $user) => $user && !$user->blocked_at);
+        return response()->json(['friends' => $friends->map(function (User $user) use ($id) {
+            $online = $user->isVisiblyOnline();
             $room = $online ? \App\Models\Room::whereNull('closed_at')->where('is_locked', false)
                 ->whereHas('members', fn ($q) => $q->where('user_id', $user->id))
-                ->whereNotIn('id', \App\Models\RoomBan::where('user_id', $id)->select('room_id'))
+                ->whereNotIn('id', \App\Models\RoomBan::active()->where('user_id', $id)->select('room_id'))
                 ->orderByDesc(\App\Models\RoomMember::select('last_seen_at')->whereColumn('room_id', 'rooms.id')
                     ->where('user_id', $user->id)->limit(1))->first() : null;
             return [...$this->user($user), 'is_online' => $online,
                 'room_id' => $room?->public_id, 'room_name' => $room?->name];
-        })->values()]);
+        })->sortByDesc('is_online')->values()]);
     }
 
     public function requests(Request $request): JsonResponse
@@ -49,6 +51,34 @@ class FriendController extends Controller
         return response()->json(['users' => $request->user()->following()->latest('user_follows.created_at')->get()->map(fn ($u) => $this->user($u))->values()]);
     }
 
+    public function removeFollower(Request $request, User $user): JsonResponse
+    {
+        $request->user()->followers()->detach($user->id);
+        return response()->json(['ok' => true]);
+    }
+
+    public function profileSocial(Request $request, User $user, string $kind): JsonResponse
+    {
+        abort_if($user->blocked_at || $user->trashed(), 404);
+        abort_unless(in_array($kind, ['friends', 'followers', 'following'], true), 404);
+        $viewer = $request->user();
+        $excluded = DB::table('user_blocks')->where('blocker_id', $viewer->id)->pluck('blocked_id')
+            ->merge(DB::table('user_blocks')->where('blocked_id', $viewer->id)->pluck('blocker_id'));
+        abort_if($excluded->contains($user->id), 403);
+
+        $users = match ($kind) {
+            'followers' => $user->followers()->latest('user_follows.created_at')->get(),
+            'following' => $user->following()->latest('user_follows.created_at')->get(),
+            default => FriendRequest::where('status', 'accepted')
+                ->where(fn ($q) => $q->where('requester_id', $user->id)->orWhere('addressee_id', $user->id))
+                ->with(['requester', 'addressee'])->latest('responded_at')->get()
+                ->map(fn ($row) => $row->requester_id === $user->id ? $row->addressee : $row->requester),
+        };
+        return response()->json(['users' => $users
+            ->filter(fn ($person) => $person && !$person->blocked_at && !$person->trashed() && !$excluded->contains($person->id))
+            ->map(fn ($person) => $this->user($person))->values()]);
+    }
+
     public function store(Request $request, User $user): JsonResponse
     {
         $me = $request->user();
@@ -62,6 +92,11 @@ class FriendController extends Controller
         if ($existing) $existing->delete();
         $friendRequest = FriendRequest::create(['requester_id' => $me->id, 'addressee_id' => $user->id]);
         app(InAppNotifier::class)->send($user, 'friend_request', $me, ['request_id'=>(string)$friendRequest->id,'user_id'=>$me->public_id]);
+        try {
+            FriendRequestArrived::dispatch($user->public_id, $friendRequest->id);
+        } catch (\Throwable $exception) {
+            report($exception); // The foreground poll still finds pending requests.
+        }
         return response()->json(['request_id' => (string) $friendRequest->id], 201);
     }
 
@@ -84,6 +119,6 @@ class FriendController extends Controller
 
     private function user(User $user): array
     {
-        return ['id' => $user->public_id, 'name' => $user->name, 'level' => $user->level, 'avatar_url' => $user->avatarUrl()];
+        return ['id' => $user->public_id, 'name' => $user->name, 'level' => $user->level, 'is_online' => $user->isVisiblyOnline(), 'avatar_url' => $user->avatarUrl(), 'avatar_frame' => $user->avatarFrame()];
     }
 }

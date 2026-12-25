@@ -61,10 +61,12 @@ class ApiClient {
     required String filename,
     String field = 'avatar',
     Map<String, String> fields = const {},
+    Duration? timeout,
   }) => _send(() async {
     final request = http.MultipartRequest('POST', _uri(path));
     request.headers.addAll({
       'Accept': 'application/json',
+      'X-RoomPlay-Presence': 'foreground-v2',
       'Authorization': ?_bearer,
       'Accept-Language': ?languageCode,
     });
@@ -73,7 +75,34 @@ class ApiClient {
     );
     request.fields.addAll(fields);
     return http.Response.fromStream(await _http.send(request));
-  });
+  }, timeout: timeout);
+
+  Future<Map<String, dynamic>> postMultipartFiles(
+    String path, {
+    required List<MultipartUpload> files,
+    String field = 'images[]',
+    Map<String, String> fields = const {},
+    Duration? timeout,
+  }) => _send(() async {
+    final request = http.MultipartRequest('POST', _uri(path));
+    request.headers.addAll({
+      'Accept': 'application/json',
+      'X-RoomPlay-Presence': 'foreground-v2',
+      'Authorization': ?_bearer,
+      'Accept-Language': ?languageCode,
+    });
+    for (final file in files) {
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          field,
+          file.bytes,
+          filename: file.filename,
+        ),
+      );
+    }
+    request.fields.addAll(fields);
+    return http.Response.fromStream(await _http.send(request));
+  }, timeout: timeout);
 
   Uri _uri(String path) => Uri.parse('$_baseUrl/api$path');
 
@@ -84,16 +113,18 @@ class ApiClient {
     // Without this Laravel answers validation failures with an HTML redirect
     // instead of JSON, and the app sees an unparseable body.
     'Accept': 'application/json',
+    'X-RoomPlay-Presence': 'foreground-v2',
     'Authorization': ?_bearer,
     'Accept-Language': ?languageCode,
   };
 
   Future<Map<String, dynamic>> _send(
-    Future<http.Response> Function() request,
-  ) async {
+    Future<http.Response> Function() request, {
+    Duration? timeout,
+  }) async {
     final http.Response response;
     try {
-      response = await request().timeout(ApiConfig.timeout);
+      response = await request().timeout(timeout ?? ApiConfig.timeout);
     } on TimeoutException {
       throw const ApiException(kind: ApiErrorKind.timeout);
     } catch (_) {
@@ -155,4 +186,10 @@ class ApiClient {
   }
 
   void close() => _http.close();
+}
+
+class MultipartUpload {
+  const MultipartUpload({required this.bytes, required this.filename});
+  final List<int> bytes;
+  final String filename;
 }

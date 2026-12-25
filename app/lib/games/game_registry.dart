@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/theme/app_colors.dart';
+import '../core/theme/app_palette.dart';
 import '../core/theme/app_theme.dart';
 import '../data/models.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -59,8 +59,8 @@ class _NotImplementedSheet extends StatelessWidget {
     final sync = GameRegistry.plannedSyncModels[game.id];
 
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.bgElevated,
+      decoration: BoxDecoration(
+        color: AppPalette.of(context).bgElevated,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -73,7 +73,7 @@ class _NotImplementedSheet extends StatelessWidget {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: AppColors.textTertiary,
+                color: AppPalette.of(context).textTertiary,
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -107,12 +107,12 @@ class _NotImplementedSheet extends StatelessWidget {
             game.id == 'truthordare'
                 ? l10n.truthDareRoomOnlyTitle
                 : l10n.gameNotBuiltTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: kFontFamily,
               fontFamilyFallback: kFontFallback,
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+              color: AppPalette.of(context).textPrimary,
             ),
           ),
           const SizedBox(height: 8),

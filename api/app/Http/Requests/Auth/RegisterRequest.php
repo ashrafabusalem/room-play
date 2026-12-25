@@ -4,6 +4,8 @@ namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Rule;
+use App\Support\CountryCodes;
 
 class RegisterRequest extends FormRequest
 {
@@ -34,6 +36,8 @@ class RegisterRequest extends FormRequest
             // predictable substitutions; length is what actually helps.
             'password' => ['required', 'string', Password::min(8)],
             'device_name' => ['sometimes', 'string', 'max:60'],
+            // Optional for older app builds; the current signup screen asks for it.
+            'country_code' => ['sometimes', Rule::in(CountryCodes::all())],
         ];
     }
 

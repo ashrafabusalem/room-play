@@ -3,16 +3,23 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../data/models.dart';
 import '../../data/truth_or_dare_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
 import '../auth/auth_controller.dart';
+import 'game_invite_button.dart';
 
 class TruthOrDareScreen extends StatefulWidget {
-  const TruthOrDareScreen({super.key, required this.room});
+  const TruthOrDareScreen({
+    super.key,
+    required this.room,
+    this.spectatorOnly = false,
+  });
   final Room room;
+  final bool spectatorOnly;
   @override
   State<TruthOrDareScreen> createState() => _TruthOrDareScreenState();
 }
@@ -24,8 +31,8 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
   bool _started = false;
   TruthOrDareRepository get _repo =>
       TruthOrDareRepository(AuthScope.of(context).api);
-  bool get _amRoomHost => widget.room.seats.any(
-    (s) => s.user?.isMe == true && s.user?.isHost == true,
+  bool get _amRoomHost => widget.room.members.any(
+    (user) => user.isMe && (user.isHost || user.isModerator),
   );
   @override
   void didChangeDependencies() {
@@ -71,7 +78,11 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
       appBar: AppBar(
         title: Text(l.truthDareTitle),
         actions: [
-          if (s?.isHost == true && s?.status == 'active')
+          if (!widget.spectatorOnly)
+            GameInviteButton(roomId: widget.room.id, game: 'truth_or_dare'),
+          if (s?.isHost == true &&
+              s?.status == 'active' &&
+              !widget.spectatorOnly)
             IconButton(
               onPressed: _busy ? null : () => _act(() => _repo.finish(s!.id)),
               icon: const Icon(Icons.stop_circle_outlined),
@@ -80,11 +91,11 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
         ],
       ),
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF421A55), AppColors.bg],
+            colors: [Color(0xFF421A55), AppPalette.of(context).bg],
           ),
         ),
         child: SafeArea(
@@ -110,7 +121,7 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
       const SizedBox(height: 18),
       Text(l.truthDareNoGame, textAlign: TextAlign.center),
       const SizedBox(height: 20),
-      if (_amRoomHost)
+      if (_amRoomHost && !widget.spectatorOnly)
         FilledButton(
           onPressed: _busy
               ? null
@@ -120,7 +131,7 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
       else
         Text(
           l.truthDareWaitHost,
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: AppPalette.of(context).textSecondary),
         ),
     ],
   );
@@ -137,10 +148,10 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
       Text(
         l.truthDareLobbyBody,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: AppColors.textSecondary),
+        style: TextStyle(color: AppPalette.of(context).textSecondary),
       ),
       const SizedBox(height: 24),
-      if (s.isHost)
+      if (s.isHost && !widget.spectatorOnly)
         FilledButton(
           onPressed: _busy ? null : () => _act(() => _repo.start(s.id)),
           child: Text(l.truthDareStart),
@@ -148,7 +159,7 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
       else
         Text(
           l.truthDareWaitHost,
-          style: const TextStyle(color: AppColors.textSecondary),
+          style: TextStyle(color: AppPalette.of(context).textSecondary),
         ),
     ],
   );
@@ -181,7 +192,7 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
-          if (s.isMyTurn)
+          if (s.isMyTurn && !widget.spectatorOnly)
             Row(
               children: [
                 Expanded(
@@ -212,7 +223,7 @@ class _TruthOrDareScreenState extends State<TruthOrDareScreen> {
         ] else ...[
           _PromptCard(type: s.promptType!, text: s.promptText!),
           const SizedBox(height: 20),
-          if (s.isMyTurn || s.isHost)
+          if ((s.isMyTurn || s.isHost) && !widget.spectatorOnly)
             FilledButton.icon(
               onPressed: _busy ? null : () => _act(() => _repo.next(s.id)),
               icon: const Icon(Icons.skip_next_rounded),

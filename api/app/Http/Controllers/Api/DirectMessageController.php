@@ -15,7 +15,7 @@ class DirectMessageController extends Controller {
  public function index(Request $request): JsonResponse {
   $user=$request->user();
   $items=DirectConversation::where(fn($q)=>$q->where('user_one_id',$user->id)->orWhere('user_two_id',$user->id))->with(['userOne','userTwo'])->withCount(['messages as unread_count'=>fn($q)=>$q->where('sender_id','!=',$user->id)->whereNull('read_at')])->with(['messages'=>fn($q)=>$q->latest('id')->limit(1)])->latest('updated_at')->get();
-  return response()->json(['conversations'=>$items->map(fn($c)=>$this->conversation($c,$user))->values()]);
+  return response()->json(['conversations'=>$items->map(fn($c)=>$this->conversation($c,$user))->concat(app(GroupConversationController::class)->summaries($user))->sortByDesc(fn($c)=>$c['last_message']['created_at']??$c['updated_at']??'')->values()]);
  }
  public function search(Request $request): JsonResponse {
   $term=trim((string)$request->query('q')); abort_if(mb_strlen($term)<2,422,'Enter at least 2 characters.');
@@ -50,5 +50,5 @@ class DirectMessageController extends Controller {
   $allowed=$friends||$recipient->dm_privacy==='everyone'||($recipient->dm_privacy==='followers'&&DB::table('user_follows')->where(['follower_id'=>$sender->id,'followed_id'=>$recipient->id])->exists());
   abort_unless($allowed,403,'This user is not accepting new messages.');
  }
- private function conversation(DirectConversation $c,User $u): array {$other=$c->other($u);$last=$c->messages->first();return ['id'=>(string)$c->id,'user'=>['id'=>$other->public_id,'name'=>$other->name,'level'=>$other->level,'avatar_url'=>$other->avatarUrl()],'last_message'=>$last?['text'=>$last->body,'created_at'=>$last->created_at?->toISOString()]:null,'unread_count'=>(int)($c->unread_count??0)];}
+ private function conversation(DirectConversation $c,User $u): array {$other=$c->other($u);$last=$c->messages->first();return ['id'=>(string)$c->id,'user'=>['id'=>$other->public_id,'name'=>$other->name,'level'=>$other->level,'avatar_url'=>$other->avatarUrl(),'avatar_frame'=>$other->avatarFrame()],'last_message'=>$last?['text'=>$last->body,'created_at'=>$last->created_at?->toISOString()]:null,'unread_count'=>(int)($c->unread_count??0)];}
 }

@@ -60,16 +60,19 @@ class MockRepository {
       title: l10n.bannerPlayGamesTitle,
       subtitle: l10n.bannerPlayGamesSubtitle,
       cta: l10n.bannerPlayGamesCta,
+      actionType: 'games',
     ),
     HeroBanner(
       title: l10n.bannerTournamentTitle,
       subtitle: l10n.bannerTournamentSubtitle,
       cta: l10n.bannerTournamentCta,
+      actionType: 'party',
     ),
     HeroBanner(
       title: l10n.bannerHostTitle,
       subtitle: l10n.bannerHostSubtitle,
       cta: l10n.bannerHostCta,
+      actionType: 'create',
     ),
   ];
 
@@ -210,7 +213,7 @@ class MockRepository {
   Room roomById(String id) =>
       rooms().firstWhere((r) => r.id == id, orElse: () => rooms().first);
 
-  /// Matches the room screen in the mockup: six taken seats, seats 7-9 open.
+  /// Six taken seats; the remaining seats are open.
   static List<Seat> _chillSeats() => const [
     Seat(index: 1, user: tony),
     Seat(index: 2, user: princess),
@@ -221,6 +224,7 @@ class MockRepository {
     Seat(index: 7),
     Seat(index: 8),
     Seat(index: 9),
+    Seat(index: 10),
   ];
 
   static List<Seat> _sparseSeats() => const [
@@ -233,6 +237,7 @@ class MockRepository {
     Seat(index: 7),
     Seat(index: 8),
     Seat(index: 9),
+    Seat(index: 10),
   ];
 
   // -------------------------------------------------------------------- chat

@@ -6,17 +6,26 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_palette.dart';
 import '../../data/board_game_connection.dart';
 import '../../games/pool_table.dart';
 import '../../games/pool_rules.dart';
 import '../../games/pool_audio.dart';
 import '../../l10n/gen/app_localizations.dart';
 import 'pool_painter.dart';
+import 'game_invite_button.dart';
+import 'game_reward_notice.dart';
 
 class PoolScreen extends StatefulWidget {
-  const PoolScreen({super.key, this.platformEffects = true, this.connection});
+  const PoolScreen({
+    super.key,
+    this.platformEffects = true,
+    this.connection,
+    this.spectatorOnly = false,
+  });
   final bool platformEffects;
   final BoardGameConnection? connection;
+  final bool spectatorOnly;
   @override
   State<PoolScreen> createState() => _PoolScreenState();
 }
@@ -34,6 +43,7 @@ class _PoolScreenState extends State<PoolScreen>
   String? _remoteId;
   bool get _remote => widget.connection != null;
   bool get _idle =>
+      !widget.spectatorOnly &&
       !_table.moving &&
       !_striking &&
       !_table.finished &&
@@ -192,6 +202,9 @@ class _PoolScreenState extends State<PoolScreen>
     if (_table.finished) {
       if (_remote) {
         final winner = _table.rules.winner;
+        if (_table.rules.playerCount == 4 && winner != null) {
+          return l.poolTeamWinner(winner + 1);
+        }
         final players = widget.connection!.players;
         return winner != null && winner < players.length
             ? l.boardGameWinner(players[winner].name)
@@ -230,13 +243,33 @@ class _PoolScreenState extends State<PoolScreen>
     final l = AppLocalizations.of(context);
     if (_remote) {
       final c = widget.connection!;
-      if (!c.isHost) return;
+      if (!c.isHost || widget.spectatorOnly) return;
+      if (c.status == 'finished') {
+        final playerCount = await showDialog<int>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(l.poolChooseFormat),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, 2),
+                child: Text(l.poolSinglesMatch),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, 4),
+                child: Text(l.poolDoublesMatch),
+              ),
+            ],
+          ),
+        );
+        if (playerCount != null && mounted) {
+          await c.act('create', body: {'player_count': playerCount});
+        }
+        return;
+      }
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(
-            c.status == 'finished' ? l.boardGameCreate : l.boardGameEnd,
-          ),
+          title: Text(l.boardGameEnd),
           content: Text(l.boardGameEndConfirm),
           actions: [
             TextButton(
@@ -251,7 +284,7 @@ class _PoolScreenState extends State<PoolScreen>
         ),
       );
       if (confirmed == true && mounted) {
-        await c.act(c.status == 'finished' ? 'create' : 'finish');
+        await c.act('finish');
       }
       return;
     }
@@ -300,6 +333,10 @@ class _PoolScreenState extends State<PoolScreen>
   }
 
   void _loadRemoteState(Map<String, dynamic> state) {
+    final oldOrder = {
+      for (final b in _table.balls)
+        if (b.pocketed) b.number: b.returnOrder,
+    };
     _table = PoolTable(match: true);
     final balls = state['balls'] as List? ?? [];
     for (final raw in balls.whereType<Map<String, dynamic>>()) {
@@ -311,8 +348,10 @@ class _PoolScreenState extends State<PoolScreen>
         (raw['y'] as num).toDouble(),
       );
       b.pocketed = raw['pocketed'] == true;
+      b.returnOrder = oldOrder[b.number] ?? b.number;
     }
     _table.rules.player = (state['player'] as num?)?.toInt() ?? 0;
+    _table.rules.playerCount = (state['player_count'] as num?)?.toInt() ?? 2;
     _table.rules.playerOneGroup = switch (state['player_one_group']) {
       'solids' => PoolGroup.solids,
       'stripes' => PoolGroup.stripes,
@@ -380,7 +419,13 @@ class _PoolScreenState extends State<PoolScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l.poolHowTo),
-        content: SingleChildScrollView(child: Text(l.poolRulesHelp)),
+        content: SingleChildScrollView(
+          child: Text(
+            _remote && _table.rules.playerCount == 4
+                ? l.poolDoublesRulesHelp
+                : l.poolRulesHelp,
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -403,6 +448,8 @@ class _PoolScreenState extends State<PoolScreen>
             child: SafeArea(
               child: Column(
                 children: [
+                  if (_remote)
+                    GameRewardNotice(session: widget.connection!.session),
                   SizedBox(
                     height: 58,
                     child: Row(
@@ -425,19 +472,26 @@ class _PoolScreenState extends State<PoolScreen>
                               ),
                               Text(
                                 _remote
-                                    ? l.boardGameRoomMatch
+                                    ? _table.rules.playerCount == 4
+                                          ? l.poolDoublesMatch
+                                          : l.boardGameRoomMatch
                                     : _table.match
                                     ? l.poolLocalMatch
                                     : l.poolPractice,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: AppPalette.of(context).textSecondary,
                                 ),
                               ),
                             ],
                           ),
                         ),
                         Expanded(child: _player(1, l)),
+                        if (_remote && !widget.spectatorOnly)
+                          GameInviteButton(
+                            roomId: widget.connection!.roomId,
+                            game: 'pool',
+                          ),
                         IconButton(
                           tooltip: l.poolHowTo,
                           onPressed: _help,
@@ -455,7 +509,8 @@ class _PoolScreenState extends State<PoolScreen>
                             }
                           },
                           itemBuilder: (_) => [
-                            if (!_remote || widget.connection!.isHost)
+                            if ((!_remote || widget.connection!.isHost) &&
+                                !widget.spectatorOnly)
                               PopupMenuItem(
                                 value: 'new',
                                 child: Text(l.poolReset),
@@ -479,9 +534,9 @@ class _PoolScreenState extends State<PoolScreen>
                             children: [
                               Text(
                                 l.poolPower,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: AppPalette.of(context).textSecondary,
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -518,11 +573,13 @@ class _PoolScreenState extends State<PoolScreen>
                                               setState(() => _power = 0),
                                           child: Container(
                                             decoration: BoxDecoration(
-                                              color: AppColors.surfaceHigh,
+                                              color: AppPalette.of(context)
+                                                  .surfaceHigh,
                                               borderRadius:
                                                   BorderRadius.circular(20),
                                               border: Border.all(
-                                                color: AppColors.line,
+                                                color: AppPalette.of(context)
+                                                    .line,
                                               ),
                                             ),
                                             child: Stack(
@@ -573,15 +630,18 @@ class _PoolScreenState extends State<PoolScreen>
                                                           horizontal: 2,
                                                         ),
                                                     decoration: BoxDecoration(
-                                                      color:
-                                                          AppColors.textPrimary,
+                                                      color: AppPalette.of(
+                                                        context,
+                                                      ).textPrimary,
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                             5,
                                                           ),
-                                                      boxShadow: const [
+                                                      boxShadow: [
                                                         BoxShadow(
-                                                          color: AppColors.bg,
+                                                          color: AppPalette.of(
+                                                            context,
+                                                          ).bg,
                                                           blurRadius: 4,
                                                         ),
                                                       ],
@@ -645,7 +705,8 @@ class _PoolScreenState extends State<PoolScreen>
                                             child: Container(
                                               padding: const EdgeInsets.all(18),
                                               decoration: BoxDecoration(
-                                                color: AppColors.bgElevated
+                                                color: AppPalette.of(context)
+                                                    .bgElevated
                                                     .withValues(alpha: .94),
                                                 borderRadius:
                                                     BorderRadius.circular(18),
@@ -691,9 +752,9 @@ class _PoolScreenState extends State<PoolScreen>
                             children: [
                               Text(
                                 l.poolSpin,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
-                                  color: AppColors.textSecondary,
+                                  color: AppPalette.of(context).textSecondary,
                                 ),
                               ),
                               const SizedBox(height: 10),
@@ -707,24 +768,25 @@ class _PoolScreenState extends State<PoolScreen>
                                 child: Container(
                                   width: 58,
                                   height: 58,
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     gradient: RadialGradient(
                                       center: Alignment(-.4, -.4),
                                       colors: [
-                                        AppColors.textPrimary,
-                                        AppColors.textSecondary,
-                                        AppColors.textTertiary,
+                                        AppPalette.of(context).textPrimary,
+                                        AppPalette.of(context).textSecondary,
+                                        AppPalette.of(context).textTertiary,
                                       ],
                                       stops: [0, .75, 1],
                                     ),
                                   ),
                                   child: Stack(
                                     children: [
-                                      const Center(
+                                      Center(
                                         child: Icon(
                                           Icons.add,
-                                          color: AppColors.textTertiary,
+                                          color: AppPalette.of(context)
+                                              .textTertiary,
                                           size: 22,
                                         ),
                                       ),
@@ -738,7 +800,8 @@ class _PoolScreenState extends State<PoolScreen>
                                             shape: BoxShape.circle,
                                             color: AppColors.danger,
                                             border: Border.all(
-                                              color: AppColors.textPrimary,
+                                              color: AppPalette.of(context)
+                                                  .textPrimary,
                                             ),
                                           ),
                                         ),
@@ -772,7 +835,7 @@ class _PoolScreenState extends State<PoolScreen>
                         fontSize: 11,
                         color: _table.placing
                             ? AppColors.gold
-                            : AppColors.textSecondary,
+                            : AppPalette.of(context).textSecondary,
                       ),
                     ),
                   ),
@@ -783,9 +846,9 @@ class _PoolScreenState extends State<PoolScreen>
                       children: [
                         Text(
                           l.poolFineAim,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
-                            color: AppColors.textSecondary,
+                            color: AppPalette.of(context).textSecondary,
                           ),
                         ),
                         SizedBox(
@@ -825,8 +888,13 @@ class _PoolScreenState extends State<PoolScreen>
   }
 
   Widget _player(int player, AppLocalizations l) {
+    final doubles = _remote && _table.rules.playerCount == 4;
     final active =
-        _table.match && _table.rules.player == player && !_table.finished;
+        _table.match &&
+        (doubles
+            ? _table.rules.player % 2 == player
+            : _table.rules.player == player) &&
+        !_table.finished;
     final group = _table.rules.groupFor(player);
     final numbers = group == null
         ? <int>[]
@@ -840,16 +908,25 @@ class _PoolScreenState extends State<PoolScreen>
       decoration: BoxDecoration(
         color: active
             ? AppColors.micActive.withValues(alpha: .24)
-            : AppColors.surface,
+            : AppPalette.of(context).surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: active ? AppColors.gold : AppColors.line),
+        border: Border.all(
+          color: active ? AppColors.gold : AppPalette.of(context).line,
+        ),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (doubles)
+            Text(
+              l.poolTeam(player + 1),
+              style: const TextStyle(fontSize: 10, color: AppColors.gold),
+            ),
           Text(
-            _remote && player < widget.connection!.players.length
+            doubles && widget.connection!.players.length == 4
+                ? '${widget.connection!.players[player].name} · ${widget.connection!.players[player + 2].name}'
+                : _remote && player < widget.connection!.players.length
                 ? widget.connection!.players[player].name
                 : l.poolPlayer(player + 1),
             maxLines: 1,
@@ -857,15 +934,17 @@ class _PoolScreenState extends State<PoolScreen>
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: active ? AppColors.gold : AppColors.textPrimary,
+              color: active
+                  ? AppColors.gold
+                  : AppPalette.of(context).textPrimary,
             ),
           ),
           if (numbers.isEmpty)
             Text(
               _table.match ? l.poolOpenTable : l.poolPractice,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 9,
-                color: AppColors.textSecondary,
+                color: AppPalette.of(context).textSecondary,
               ),
               maxLines: 1,
             )
@@ -885,7 +964,7 @@ class _PoolScreenState extends State<PoolScreen>
                           color: PoolActionPainter.colors[(n - 1) % 7],
                           border: Border.all(
                             color: group == PoolGroup.stripes
-                                ? AppColors.textPrimary
+                                ? AppPalette.of(context).textPrimary
                                 : Colors.transparent,
                             width: 2,
                           ),
@@ -893,10 +972,10 @@ class _PoolScreenState extends State<PoolScreen>
                         child: Center(
                           child: Text(
                             '$n',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 7,
                               fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
+                              color: AppPalette.of(context).textPrimary,
                             ),
                           ),
                         ),

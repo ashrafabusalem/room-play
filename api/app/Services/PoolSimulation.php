@@ -7,8 +7,9 @@ class PoolSimulation
 {
     private const POCKETS = [[0, 0], [500, 0], [1000, 0], [0, 500], [500, 500], [1000, 500]];
 
-    public function initialState(): array
+    public function initialState(int $playerCount = 2): array
     {
+        abort_unless(in_array($playerCount, [2, 4], true), 422);
         $balls = [['number' => 0, 'x' => 240.0, 'y' => 250.0, 'pocketed' => false]];
         $numbers = [1, 9, 2, 3, 8, 10, 11, 4, 12, 5, 6, 13, 7, 14, 15];
         $i = 0;
@@ -19,7 +20,7 @@ class PoolSimulation
             }
         }
 
-        return ['balls' => $balls, 'player' => 0, 'player_one_group' => null,
+        return ['balls' => $balls, 'player' => 0, 'player_count' => $playerCount, 'player_one_group' => null,
             'break_shot' => true, 'ball_in_hand' => false, 'foul' => null, 'winner' => null];
     }
 
@@ -46,7 +47,7 @@ class PoolSimulation
             abort_unless(is_finite($value), 422);
         }
         abort_unless($power >= 0 && $power <= 1 && ($calledPocket === null || ($calledPocket >= 0 && $calledPocket <= 5)), 422);
-        $snapshot = array_intersect_key($state, array_flip(['balls', 'player', 'player_one_group', 'break_shot', 'ball_in_hand', 'foul', 'winner']));
+        $snapshot = array_intersect_key($state, array_flip(['balls', 'player', 'player_count', 'player_one_group', 'break_shot', 'ball_in_hand', 'foul', 'winner']));
         $balls = $state['balls'];
         $before = array_column(array_filter($balls, fn ($b) => ! $b['pocketed'] && $b['number'] !== 0), 'number');
         foreach ($balls as &$ball) {
@@ -210,9 +211,11 @@ class PoolSimulation
     public function resolve(array $state, array $before, array $pots, ?int $firstHit, bool $railAfter, int $breakRails, ?int $eightPocket, ?int $calledPocket): array
     {
         $shooter = $state['player'];
+        $playerCount = $state['player_count'] ?? 2;
+        $team = $shooter % 2;
         $wasBreak = $state['break_shot'];
         $group = $state['player_one_group'];
-        if ($shooter === 1 && $group !== null) {
+        if ($team === 1 && $group !== null) {
             $group = $group === 'solids' ? 'stripes' : 'solids';
         }
         $owns = fn ($n) => $n !== 0 && $n !== 8 && ($n < 8 ? 'solids' : 'stripes') === $group;
@@ -222,7 +225,7 @@ class PoolSimulation
             ($wasBreak && count(array_diff($pots, [0])) === 0 && $breakRails < 4 ? 'illegalBreak' :
             (! $wasBreak && $pots === [] && ! $railAfter ? 'noRail' : null))));
         if (in_array(8, $pots, true) && ! $wasBreak) {
-            $state['winner'] = $group !== null && ! $hasOwn && $state['foul'] === null && $calledPocket !== null && $calledPocket === $eightPocket ? $shooter : 1 - $shooter;
+            $state['winner'] = $group !== null && ! $hasOwn && $state['foul'] === null && $calledPocket !== null && $calledPocket === $eightPocket ? $team : 1 - $team;
 
             return $state;
         }
@@ -232,7 +235,7 @@ class PoolSimulation
                     continue;
                 }
                 $group = $number < 8 ? 'solids' : 'stripes';
-                $state['player_one_group'] = $shooter === 0 ? $group : ($group === 'solids' ? 'stripes' : 'solids');
+                $state['player_one_group'] = $team === 0 ? $group : ($group === 'solids' ? 'stripes' : 'solids');
                 break;
             }
         }
@@ -242,7 +245,9 @@ class PoolSimulation
                 $continues = true;
             }
         }
-        if ($state['foul'] !== null || ! $continues) {
+        if ($playerCount === 4) {
+            $state['player'] = ($shooter + ($state['foul'] === null && $continues ? 2 : 1)) % 4;
+        } elseif ($state['foul'] !== null || ! $continues) {
             $state['player'] = 1 - $shooter;
         }
         $state['break_shot'] = false;

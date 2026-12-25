@@ -62,6 +62,27 @@ class ContentTest extends TestCase
         $this->assertDatabaseHas('offers', ['title_en' => 'Starter pack', 'currency' => 'USD', 'reward_coins' => 1000]);
     }
 
+    public function test_admin_artwork_gallery_and_independent_banner_copies(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin)->get('/admin/banners')->assertOk()->assertSee('images/home-v34/pool.png');
+        $data = ['title_en' => 'Artwork', 'title_ar' => 'صورة', 'action_type' => 'games', 'sort_order' => 1, 'artwork' => 'banner-games'];
+        $this->post('/admin/banners', $data)->assertRedirect();
+        $first = Banner::where('title_en', 'Artwork')->latest('id')->firstOrFail();
+        $this->post('/admin/banners', $data)->assertRedirect();
+        $second = Banner::where('title_en', 'Artwork')->latest('id')->firstOrFail();
+        $this->assertNotSame($first->image_path, $second->image_path);
+        Storage::disk('public')->assertExists($second->image_path);
+        $this->get('/admin/banners/'.$second->id.'/edit')->assertOk()->assertSee('name="artwork"', false);
+        $this->delete('/admin/banners/'.$first->id)->assertRedirect();
+        Storage::disk('public')->assertExists($second->image_path);
+        $this->assertFileExists(public_path('images/home-v34/banner-games.png'));
+        $this->put('/admin/banners/'.$second->id, [...$data, 'artwork' => 'banner-rooms'])->assertRedirect();
+        $this->assertSame(file_get_contents(public_path('images/home-v34/banner-rooms.png')), Storage::disk('public')->get($second->fresh()->image_path));
+        $this->post('/admin/banners', [...$data, 'artwork' => '../../.env'])->assertSessionHasErrors('artwork');
+    }
+
     public function test_content_endpoint_returns_localized_app_settings(): void
     {
         AppSetting::current()->update([

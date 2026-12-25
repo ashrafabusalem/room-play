@@ -7,6 +7,15 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
+  // Light appearance: shared neutral surfaces and accessible dark text.
+  static const lightBg = Color(0xFFF5F6FC);
+  static const lightSurfaceAlt = Color(0xFFEEF0F8);
+  static const lightSurfaceHigh = Color(0xFFE8ECF5);
+  static const lightDivider = Color(0xFFE2E6F0);
+  static const lightLine = Color(0xFFC5CDDF);
+  static const lightTextPrimary = Color(0xFF192138);
+  static const lightTextSecondary = Color(0xFF526078);
+
   // ---------------------------------------------------------------- surfaces
   /// Screen base. Near-black with a blue cast.
   static const bg = Color(0xFF01050E);

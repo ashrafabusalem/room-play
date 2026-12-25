@@ -145,6 +145,10 @@ void main() {
     await _shoot(t, '02_room', RoomScreen(room: repo.rooms().first));
   });
 
+  testWidgets('shot room waiting', (t) async {
+    await _shoot(t, '02b_room_waiting', RoomScreen(room: repo.rooms()[1]));
+  });
+
   testWidgets('shot games', (t) async {
     await _shoot(t, '03_games', const GamesScreen());
   });
@@ -230,6 +234,15 @@ void main() {
       t,
       '12_room_ar',
       RoomScreen(room: repo.rooms().first),
+      locale: ar,
+    );
+  });
+
+  testWidgets('shot room waiting ar', (t) async {
+    await _shoot(
+      t,
+      '12b_room_waiting_ar',
+      RoomScreen(room: repo.rooms()[1]),
       locale: ar,
     );
   });

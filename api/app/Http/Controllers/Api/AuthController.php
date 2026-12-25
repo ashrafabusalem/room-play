@@ -27,7 +27,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'New registrations are temporarily closed.'], 403);
         }
 
-        $user = User::create($request->safe()->only(['name', 'email', 'password']));
+        $user = User::create($request->safe()->only(['name', 'email', 'password', 'country_code']));
 
         return response()->json([
             'token' => $user->createToken(
