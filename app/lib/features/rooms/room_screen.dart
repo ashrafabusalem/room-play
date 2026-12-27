@@ -60,6 +60,7 @@ import 'room_bottom_bar.dart';
 import 'room_chat_filters.dart';
 import 'room_effect_settings.dart';
 import 'room_gift_banner.dart';
+import 'room_video_gift.dart';
 import 'room_level.dart';
 import 'room_member_card.dart';
 import 'room_reward_burst.dart';
@@ -2798,22 +2799,17 @@ class _RoomViewState extends State<_RoomView>
       _liveEffect = next.effect;
       _chain = next.chain;
     });
-    _giftTimer = Timer(
-      next.gift?.animation == 'dragon'
-          ? RoomDragonEffect.duration
-          : const Duration(seconds: 4),
-      () {
-        if (!mounted) return;
-        if (_celebrations.isNotEmpty) {
-          _celebrate(_celebrations.removeAt(0));
-          return;
-        }
-        setState(() {
-          _liveGift = null;
-          _liveEffect = null;
-        });
-      },
-    );
+    _giftTimer = Timer(_giftDuration(next.gift), () {
+      if (!mounted) return;
+      if (_celebrations.isNotEmpty) {
+        _celebrate(_celebrations.removeAt(0));
+        return;
+      }
+      setState(() {
+        _liveGift = null;
+        _liveEffect = null;
+      });
+    });
   }
 
   Future<void> _openSeatReaction() async {
@@ -4068,6 +4064,12 @@ class _RoomHeader extends StatelessWidget {
   }
 }
 
+Duration _giftDuration(LiveGift? gift) => gift?.animation == 'dragon'
+    ? RoomDragonEffect.duration
+    : VideoGift.parse(gift?.animation) != null
+    ? VideoGift.duration
+    : const Duration(seconds: 4);
+
 class _GiftCelebration extends StatefulWidget {
   const _GiftCelebration({
     super.key,
@@ -4087,9 +4089,7 @@ class _GiftCelebrationState extends State<_GiftCelebration>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: widget.gift?.animation == 'dragon'
-        ? RoomDragonEffect.duration
-        : const Duration(seconds: 4),
+    duration: _giftDuration(widget.gift),
   )..forward();
 
   static const _particles = <(double, double, double)>[
@@ -4134,6 +4134,7 @@ class _GiftCelebrationState extends State<_GiftCelebration>
     final effect = widget.effect;
     final dragon = gift?.animation == 'dragon';
     final animal = AnimalGift.parse(gift?.animation);
+    final video = VideoGift.parse(gift?.animation);
     final emoji = effect?.effectEmoji ?? gift?.emoji ?? '✨';
     final detail = effect != null
         ? '${l.roomBannerEffect} $emoji'
@@ -4146,7 +4147,9 @@ class _GiftCelebrationState extends State<_GiftCelebration>
         animation: _controller,
         builder: (context, _) {
           final progress = _controller.value;
-          final fade = progress < .78 ? 1.0 : (1 - progress) / .22;
+          // A clip ends on its best moment, so it leaves later and faster.
+          final leave = video == null ? .78 : .92;
+          final fade = progress < leave ? 1.0 : (1 - progress) / (1 - leave);
           final entrance = Curves.elasticOut.transform(
             (progress / .32).clamp(0.0, 1.0),
           );
@@ -4165,6 +4168,14 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                       child: AnimalEffect(
                         key: ValueKey('room-${animal.name}-animation'),
                         animal: animal,
+                        progress: progress,
+                      ),
+                    ),
+                  if (video != null)
+                    Positioned.fill(
+                      child: VideoGiftEffect(
+                        key: ValueKey('room-${video.name}-animation'),
+                        gift: video,
                         progress: progress,
                       ),
                     ),
@@ -4191,6 +4202,7 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                     ),
                   if (!dragon &&
                       animal == null &&
+                      video == null &&
                       (effect == null ||
                           !const {
                             'fireworks',
@@ -4227,7 +4239,10 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                         ),
                       ),
                     ),
-                  if (gift != null && !dragon && animal == null)
+                  if (gift != null &&
+                      !dragon &&
+                      animal == null &&
+                      video == null)
                     Align(
                       alignment: const Alignment(0, -.05),
                       child: Transform.scale(
@@ -5278,6 +5293,12 @@ class _GiftSheetState extends State<_GiftSheet> {
                                       progress: 0,
                                       thumbnail: true,
                                     ),
+                                  )
+                                else if (VideoGift.parse(gift.animation)
+                                    case final video?)
+                                  SizedBox.square(
+                                    dimension: 44,
+                                    child: VideoGiftIcon(gift: video),
                                   )
                                 else if (gift.animation == 'dragon')
                                   const SizedBox(

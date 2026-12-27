@@ -95,9 +95,9 @@ class RoomUpdatesTest extends TestCase
     public function test_animal_gifts_reach_the_catalogue_and_room_chat(): void
     {
         [$room, $owner, , $guest] = $this->room();
-        app(CoinLedger::class)->post($owner, 1000, 'test', 'Test credit');
-        $balance = 1000;
-        foreach (['lion'=>400, 'whale'=>250, 'monkey'=>100] as $key=>$price) {
+        app(CoinLedger::class)->post($owner, 2000, 'test', 'Test credit');
+        $balance = 2000;
+        foreach (['lion'=>400, 'whale'=>250, 'monkey'=>100, 'tiger'=>600] as $key=>$price) {
             $gift = Gift::where('animation', $key)->firstOrFail();
             $this->actingAs($owner)->getJson('/api/gifts')
                 ->assertJsonFragment(['animation'=>$key, 'price'=>$price]);

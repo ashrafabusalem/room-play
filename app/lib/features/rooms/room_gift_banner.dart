@@ -6,6 +6,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import 'room_animal_effect.dart';
 import 'room_dragon_effect.dart';
+import 'room_video_gift.dart';
 
 /// Tells everyone in the room who sent what. It slides in under the header and
 /// stays while the full-screen animation plays behind it.
@@ -106,6 +107,8 @@ class RoomGiftBanner extends StatelessWidget {
                         progress: .45,
                         thumbnail: true,
                       )
+                    : VideoGift.parse(animation) != null
+                    ? VideoGiftIcon(gift: VideoGift.parse(animation)!)
                     : animation == 'dragon'
                     ? const RoomDragonEffect(progress: .45, thumbnail: true)
                     : Center(
