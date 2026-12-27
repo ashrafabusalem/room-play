@@ -617,6 +617,24 @@ class RoomController extends Controller
         return $this->state($room, true);
     }
 
+    /** Opens the seat someone is on; they stay in the room. */
+    public function removeFromSeat(Request $request, Room $room, User $user): JsonResponse
+    {
+        $this->assertModerator($request, $room);
+        DB::transaction(function () use ($request, $room, $user) {
+            $locked = Room::whereKey($room->id)->lockForUpdate()->firstOrFail();
+            $this->assertModerator($request, $locked);
+            $role = RoomMember::where(['room_id' => $room->id, 'user_id' => $user->id])->value('role');
+            abort_if($request->user()->id !== $locked->host_user_id
+                && ($user->id === $locked->host_user_id || $role === 'moderator'), 403);
+            $seat = RoomSeat::where(['room_id' => $room->id, 'user_id' => $user->id])->lockForUpdate()->first();
+            abort_unless($seat, 409, 'This person is not on a seat.');
+            $seat->update(['user_id' => null, 'mic_muted' => true]);
+        });
+
+        return $this->state($room, true);
+    }
+
     public function removeMember(Request $request, Room $room, User $user): JsonResponse
     {
         $this->assertModerator($request, $room);

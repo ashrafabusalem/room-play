@@ -173,7 +173,8 @@ void main() {
         );
         await t.tap(avatar);
         await t.pumpAndSettle();
-        expect(t.widget<IconButton>(friend).onPressed, isNull);
+        final ink = find.descendant(of: friend, matching: find.byType(InkWell));
+        expect(t.widget<InkWell>(ink).onTap, isNull);
         await t.tap(find.byKey(const ValueKey('room-member-gift')));
         await t.pumpAndSettle();
         final recipient = t.widget<DropdownButtonFormField<AppUser>>(
@@ -237,7 +238,7 @@ void main() {
       );
     }
 
-    testWidgets('$language tapping my waiting avatar opens my full profile', (
+    testWidgets('$language tapping my waiting avatar slides my profile up', (
       t,
     ) async {
       await _room(t, language);
@@ -248,8 +249,13 @@ void main() {
         t.widget<PublicProfileScreen>(find.byType(PublicProfileScreen)).userId,
         '222222',
       );
-      expect(find.byKey(const ValueKey('room-compact-profile')), findsNothing);
-      expect(find.byKey(const ValueKey('room-profile-panel')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('room-compact-profile')),
+        findsOneWidget,
+      );
+      final panel = find.byKey(const ValueKey('room-profile-panel'));
+      expect(t.getSize(panel).height, closeTo(844 * .40, 1));
+      expect(t.getBottomLeft(panel).dy, closeTo(844, 1));
       expect(
         ModalRoute.of(t.element(find.byType(PublicProfileScreen))),
         isA<ModalBottomSheetRoute<String>>(),
@@ -273,6 +279,12 @@ void main() {
       await t.pumpAndSettle();
       final panel = find.byKey(const ValueKey('room-profile-panel'));
       final route = ModalRoute.of(t.element(panel));
+      expect(t.getSize(panel).height, closeTo(844 * .40, 1));
+      final viewFull = find.byKey(const ValueKey('room-profile-view-full'));
+      await t.ensureVisible(viewFull);
+      await t.pumpAndSettle();
+      await t.tap(viewFull);
+      await t.pumpAndSettle();
       final fullHeight = t.getSize(panel).height;
       expect(route, isA<ModalBottomSheetRoute<String>>());
       expect(
@@ -327,6 +339,10 @@ void main() {
         '333333',
       );
       expect(t.getSize(panel).height, closeTo(fullHeight, 1));
+      // Back returns to the small card first, then to the room.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(t.getSize(panel).height, closeTo(844 * .40, 1));
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       expect(panel, findsNothing);

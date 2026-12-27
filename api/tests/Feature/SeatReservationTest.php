@@ -91,4 +91,26 @@ class SeatReservationTest extends TestCase
         $this->actingAs($this->host)->patchJson("$url/moderators/{$this->moderator->public_id}", ['moderator' => false])->assertOk();
         $released();
     }
+
+    public function test_managers_can_take_someone_off_a_seat_without_removing_them(): void
+    {
+        $url = fn (User $user) => "/api/rooms/{$this->room->public_id}/members/{$user->public_id}/seat";
+        $this->sit($this->guest, 1)->assertOk();
+        $this->actingAs($this->guest)->deleteJson($url($this->moderator))->assertForbidden();
+        $this->actingAs($this->moderator)->deleteJson($url($this->guest))->assertOk();
+        $this->assertNull($this->seat(1)->user_id);
+        $this->assertFalse((bool) $this->seat(1)->is_locked);
+        $this->assertTrue(RoomMember::where(['room_id' => $this->room->id, 'user_id' => $this->guest->id])->exists());
+        $this->actingAs($this->moderator)->deleteJson($url($this->guest))->assertStatus(409);
+        // They were not banned and may sit down again.
+        $this->sit($this->guest, 2)->assertOk();
+
+        $second = User::factory()->create();
+        RoomMember::create(['room_id' => $this->room->id, 'user_id' => $second->id, 'role' => 'moderator', 'last_seen_at' => now()]);
+        $this->sit($this->host, 1)->assertOk();
+        $this->sit($second, 3)->assertOk();
+        $this->actingAs($this->moderator)->deleteJson($url($this->host))->assertForbidden();
+        $this->actingAs($this->moderator)->deleteJson($url($second))->assertForbidden();
+        $this->actingAs($this->host)->deleteJson($url($second))->assertOk();
+    }
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -255,13 +256,15 @@ class _RoomViewState extends State<_RoomView>
   @override
   void didPopNext() => _dismissChatFocus();
 
-  void _measureRoomLayout() {
+  /// [seatExtra] is the spare room handed to the seats in this layout. It is
+  /// taken off again so the stored height is what the stage really needs.
+  void _measureRoomLayout(double seatExtra) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final stage = _stageContentKey.currentContext?.findRenderObject();
       final controls = _controlBarKey.currentContext?.findRenderObject();
       if (stage is! RenderBox || controls is! RenderBox) return;
-      final stageHeight = stage.size.height;
+      final stageHeight = stage.size.height - seatExtra;
       final controlsHeight = controls.size.height;
       if ((_stageContentHeight == null ||
               (stageHeight - _stageContentHeight!).abs() > .5) ||
@@ -1161,15 +1164,26 @@ class _RoomViewState extends State<_RoomView>
     );
   }
 
-  Future<void> _showMemberActions(AppUser user) async {
+  Future<void> _showMemberActions(AppUser tapped) async {
     final auth = AuthScope.maybeOf(context);
-    if (user.isMe || auth?.publicId == user.id) {
+    final seat = _room.seats
+        .where((seat) => seat.user?.id == tapped.id)
+        .firstOrNull;
+    // A chat line may hold an older copy of this person.
+    final user =
+        seat?.user ??
+        _room.members.where((member) => member.id == tapped.id).firstOrNull ??
+        tapped;
+    final isMe = user.isMe || auth?.publicId == user.id;
+    if (isMe && seat == null) {
       await _showMemberProfile(user);
       return;
     }
     _dismissChatFocus();
     final l = AppLocalizations.of(context);
-    final social = auth?.token == null ? null : SocialRepository(auth!.api);
+    final social = isMe || auth?.token == null
+        ? null
+        : SocialRepository(auth!.api);
     final profile = social
         ?.profile(user.id, preview: true)
         .then<SocialProfile?>(
@@ -1180,22 +1194,27 @@ class _RoomViewState extends State<_RoomView>
     final manages =
         _rooms != null &&
         isPresent &&
+        !isMe &&
         (_isHost || _isModerator) &&
         !user.isHost;
+    final managesSeat =
+        manages && seat != null && (_isHost || !user.isModerator);
     final action = await showModalBottomSheet<String>(
       context: context,
       requestFocus: false,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      elevation: 0,
+      backgroundColor: AppPalette.of(context).bgElevated,
       builder: (_) => RoomMemberCard(
         user: user,
         profile: profile,
-        canGift: isPresent,
+        isMe: isMe,
+        micOn: isMe && _micOn,
+        canGift: isPresent && !isMe,
         canManage: manages,
         canSetRole: manages && _isHost,
-        canInviteToSeat:
-            manages && !_room.seats.any((seat) => seat.user?.id == user.id),
+        canInviteToSeat: manages && seat == null,
+        canMute: managesSeat && !user.micMuted && !seat.micLocked,
+        canRemoveFromSeat: managesSeat,
       ),
     );
     if (!mounted) return;
@@ -1223,6 +1242,12 @@ class _RoomViewState extends State<_RoomView>
         await _showMemberProfile(user);
       case 'remove':
         if (_isHost || _isModerator) await _removeRoomMember(user);
+      case 'my-mic':
+        await _toggleMic();
+      case 'leave-seat':
+        await _confirmLeaveSeat();
+      case 'mute' || 'seat-remove':
+        await _manageSeatedMember(user, action!);
       case 'mention':
         final draft = _chatController.text.trimRight();
         _chatController.text =
@@ -1236,16 +1261,35 @@ class _RoomViewState extends State<_RoomView>
     }
   }
 
+  Future<void> _manageSeatedMember(AppUser user, String action) async {
+    final l = AppLocalizations.of(context);
+    // They may have moved while the menu was open.
+    final seat = _room.seats
+        .where((seat) => seat.user?.id == user.id)
+        .firstOrNull;
+    if (_rooms == null || seat == null) return;
+    try {
+      final room = action == 'mute'
+          ? await _rooms!.muteSeat(_room.id, seat.index)
+          : await _rooms!.removeFromSeat(_room.id, user.id);
+      if (mounted) setState(() => _room = room);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l.errorNetwork)));
+      }
+    }
+  }
+
   Future<void> _showMemberProfile(AppUser user) async {
     final recipientId = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
       backgroundColor: AppPalette.of(context).bgElevated,
       builder: (sheetContext) => RoomProfilePanel(
         userId: user.id,
-        initialCompact: false,
+        initialCompact: true,
         onClose: () => Navigator.pop(sheetContext),
         onGift: (id) => Navigator.pop(sheetContext, id),
       ),
@@ -1738,7 +1782,7 @@ class _RoomViewState extends State<_RoomView>
     final isHost = _isHost;
     final canModerate = isHost || _isModerator;
     if (seat.user?.isMe == true && (!manage || !canModerate)) {
-      return _confirmLeaveSeat();
+      return _showMemberActions(seat.user!);
     }
     final l = AppLocalizations.of(context);
     final viewerId = AuthScope.maybeOf(context)?.publicId;
@@ -1806,6 +1850,15 @@ class _RoomViewState extends State<_RoomView>
                 title: Text(l.roomInviteMembership),
                 onTap: () => Navigator.pop(context, 'group-member'),
               ),
+            if (seat.user != null &&
+                !seat.user!.isHost &&
+                !seat.user!.isMe &&
+                (isHost || !seat.user!.isModerator))
+              ListTile(
+                leading: const Icon(Icons.event_seat_outlined),
+                title: Text(l.roomRemoveFromSeat),
+                onTap: () => Navigator.pop(context, 'seat-remove'),
+              ),
             if (seat.user != null && !seat.user!.isHost && !seat.user!.isMe)
               ListTile(
                 leading: const Icon(
@@ -1867,6 +1920,7 @@ class _RoomViewState extends State<_RoomView>
     if (!mounted || action == null) return;
     if (action == 'take') return _takeSeat(seat);
     if (action == 'leave-seat') return _confirmLeaveSeat();
+    if (action == 'seat-remove') return _manageSeatedMember(seat.user!, action);
     if (action == 'roles') {
       return isCourtSeat ? _courtroomRoles() : _weddingRoles();
     }
@@ -3384,7 +3438,6 @@ class _RoomViewState extends State<_RoomView>
                 child: SafeArea(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      _measureRoomLayout();
                       // Reserve space for the control bar; keep the chat usable on
                       // shorter screens and leave a visible part of the room above it.
                       final controlHeight = _controlBarHeight ?? 62.0;
@@ -3409,13 +3462,27 @@ class _RoomViewState extends State<_RoomView>
                         minChatHeight,
                         usableHeight,
                       );
+                      final stageHeight =
+                          _stageContentHeight ?? stageFloor + 110;
                       final chatHeight = keyboardOpen
                           ? usableHeight
                           : _chatExpanded
                           ? maxChatHeight
-                          : (usableHeight -
-                                    (_stageContentHeight ?? stageFloor + 110))
+                          // Half the screen for the stage, half for the chat
+                          // and controls, unless the seats need more.
+                          : math
+                                .min(
+                                  constraints.maxHeight / 2 - controlHeight,
+                                  usableHeight - stageHeight,
+                                )
                                 .clamp(minChatHeight, maxChatHeight);
+                      final seatExtra = keyboardOpen || _chatExpanded
+                          ? 0.0
+                          : math.max(
+                              0.0,
+                              usableHeight - chatHeight - stageHeight,
+                            );
+                      _measureRoomLayout(seatExtra);
                       return RoomMotion(
                         child: Stack(
                           children: [
@@ -3504,6 +3571,8 @@ class _RoomViewState extends State<_RoomView>
                                             ),
                                           ),
                                           const SizedBox(height: 10),
+                                          if (room.roomType != 'normal')
+                                            SizedBox(height: seatExtra / 2),
                                           if (room.roomType == 'cinema')
                                             RoomCinemaScreen(
                                               onChoose: _canManageMusic
@@ -3591,6 +3660,10 @@ class _RoomViewState extends State<_RoomView>
                                             _SeatGrid(
                                               seats: room.seats,
                                               roomType: room.roomType,
+                                              extraHeight:
+                                                  room.roomType == 'normal'
+                                                  ? seatExtra
+                                                  : 0,
                                               micOn: _micOn,
                                               onSeatTap: _seatAction,
                                               onSeatHold: (seat) => _seatAction(
@@ -3599,6 +3672,8 @@ class _RoomViewState extends State<_RoomView>
                                               ),
                                               onUserTap: _showMemberActions,
                                             ),
+                                          if (room.roomType != 'normal')
+                                            SizedBox(height: seatExtra / 2),
                                           const SizedBox(height: 8),
                                           Padding(
                                             padding: const EdgeInsets.symmetric(
@@ -4414,6 +4489,7 @@ class _SeatGrid extends StatelessWidget {
     required this.onSeatHold,
     required this.onUserTap,
     this.roomType = 'normal',
+    this.extraHeight = 0,
   });
 
   final List<Seat> seats;
@@ -4422,6 +4498,9 @@ class _SeatGrid extends StatelessWidget {
   final ValueChanged<Seat> onSeatHold;
   final ValueChanged<AppUser> onUserTap;
   final String roomType;
+
+  /// Spare height to fill: seats grow first, the rest goes around the rows.
+  final double extraHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -4434,6 +4513,12 @@ class _SeatGrid extends StatelessWidget {
               ? roomSeatColumns(seats.length)
               : 4;
           final width = (constraints.maxWidth - (columns - 1) * 6) / columns;
+          final rows = math.max(1, (seats.length / columns).ceil());
+          final grow = math.max(
+            0.0,
+            math.min(extraHeight / rows, math.min(22.0, width - 58)),
+          );
+          final gap = (extraHeight - grow * rows) / (rows + 1);
           Widget row(int start, int end) => Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -4442,7 +4527,7 @@ class _SeatGrid extends StatelessWidget {
                 SizedBox(
                   key: ValueKey('room-seat-${seats[i].index}'),
                   width: width,
-                  height: roomType == 'normal' ? 76 : 58,
+                  height: (roomType == 'normal' ? 76 : 58) + grow,
                   child: SeatReactionOverlay(
                     reaction: seats[i].reaction,
                     child: AnimatedSwitcher(
@@ -4456,6 +4541,7 @@ class _SeatGrid extends StatelessWidget {
                           'occupant-${seats[i].index}-${seats[i].user?.id}-${seats[i].locked}',
                         ),
                         seat: seats[i],
+                        size: 50 + grow,
                         compact: roomType != 'normal',
                         cinema: roomType == 'cinema',
                         wedding: roomType == 'wedding',
@@ -4473,10 +4559,12 @@ class _SeatGrid extends StatelessWidget {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              SizedBox(height: gap),
               for (var start = 0; start < seats.length; start += columns) ...[
-                if (start > 0) const SizedBox(height: 2),
+                if (start > 0) SizedBox(height: 2 + gap),
                 row(start, (start + columns).clamp(0, seats.length)),
               ],
+              SizedBox(height: gap),
             ],
           );
         },
@@ -4493,6 +4581,7 @@ class _SeatTile extends StatelessWidget {
     required this.onTap,
     required this.onHold,
     required this.onUserTap,
+    this.size = 50,
     this.compact = false,
     this.cinema = false,
     this.wedding = false,
@@ -4503,6 +4592,7 @@ class _SeatTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onHold;
   final ValueChanged<AppUser> onUserTap;
+  final double size;
   final bool compact;
   final bool cinema;
   final bool wedding;
@@ -4609,8 +4699,8 @@ class _SeatTile extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                height: 50,
-                width: 50,
+                height: size,
+                width: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.white.withValues(alpha: .2),
@@ -4657,8 +4747,8 @@ class _SeatTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: 52,
-          height: 52,
+          width: size + 2,
+          height: size + 2,
           child: Stack(
             alignment: Alignment.center,
             clipBehavior: Clip.none,
@@ -4671,7 +4761,7 @@ class _SeatTile extends StatelessWidget {
                   muted: seat.micLocked || user.micLocked || muted,
                   child: AvatarCircle(
                     user: user,
-                    size: 48,
+                    size: size - 2,
                     ringColor: user.isHost
                         ? AppColors.danger
                         : AppColors.primary.withValues(alpha: 0.8),
@@ -4924,7 +5014,7 @@ class _ChatPanelState extends State<_ChatPanel> {
                             ),
                             itemCount: messages.length,
                             separatorBuilder: (_, _) =>
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 12),
                             itemBuilder: (context, i) => _ChatRow(
                               key: messages[messages.length - 1 - i].id.isEmpty
                                   ? ObjectKey(messages[messages.length - 1 - i])
@@ -5011,19 +5101,19 @@ class _ChatRow extends StatelessWidget {
             GestureDetector(
               key: ValueKey('room-chat-avatar-${message.id}'),
               onTap: () => onProfile(sender),
-              child: AvatarCircle(user: sender, size: 26),
+              child: AvatarCircle(user: sender, size: 38),
             )
           else
             CircleAvatar(
-              radius: 13,
+              radius: 19,
               backgroundColor: Colors.white.withValues(alpha: .16),
               child: const Icon(
                 Icons.campaign_rounded,
-                size: 16,
+                size: 21,
                 color: AppColors.accent,
               ),
             ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -5040,18 +5130,18 @@ class _ChatRow extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: kFontFamily,
                       fontFamilyFallback: kFontFallback,
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: AppPalette.of(context).textPrimary,
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 4),
+                  padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: .34),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
                     text,
@@ -5059,8 +5149,8 @@ class _ChatRow extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: kFontFamily,
                       fontFamilyFallback: kFontFallback,
-                      fontSize: 13,
-                      height: 1.2,
+                      fontSize: 14.5,
+                      height: 1.25,
                       color: AppPalette.of(context).textPrimary,
                     ),
                   ),

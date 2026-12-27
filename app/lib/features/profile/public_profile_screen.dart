@@ -1519,13 +1519,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       }
     }
 
+    final isMe = AuthScope.maybeOf(context)?.publicId == profile.id;
     return Material(
       key: const ValueKey('room-compact-profile'),
       color: AppPalette.of(context).bgElevated,
       child: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 12),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 12),
           children: [
             SizedBox(
               height: 94,
@@ -1548,18 +1549,27 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       ),
                     ),
                   ),
-                  Align(
-                    alignment: AlignmentDirectional.topEnd,
-                    child: IconButton(
-                      tooltip: l.profileSettingsTitle,
-                      icon: const Icon(Icons.more_horiz_rounded),
-                      onPressed: _showProfileSettings,
+                  if (!isMe)
+                    Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: IconButton(
+                        tooltip: l.profileSettingsTitle,
+                        icon: const Icon(Icons.more_horiz_rounded),
+                        onPressed: _showProfileSettings,
+                      ),
                     ),
-                  ),
+                  if (widget.onPanelClose != null)
+                    Align(
+                      alignment: AlignmentDirectional.topEnd,
+                      child: CloseButton(
+                        key: const ValueKey('room-profile-close'),
+                        onPressed: widget.onPanelClose,
+                      ),
+                    ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             InkWell(
               key: const ValueKey('room-compact-profile-name'),
               onTap: openProfile,
@@ -1570,26 +1580,45 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            Center(
-              child: TextButton.icon(
-                onPressed: () => _copyId(profile.id),
-                icon: const Icon(Icons.copy_rounded, size: 13),
-                label: Text(l.roomIdLabel(profile.id)),
-              ),
-            ),
-            Center(
-              child: Text(
-                profile.isOnline ? l.friendOnline : l.friendOffline,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: profile.isOnline
-                      ? AppColors.accent
-                      : AppPalette.of(context).textSecondary,
+            const SizedBox(height: 4),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              children: [
+                InkWell(
+                  onTap: () => _copyId(profile.id),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l.roomIdLabel(profile.id),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppPalette.of(context).textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.copy_rounded,
+                        size: 12,
+                        color: AppPalette.of(context).textSecondary,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                LevelBadge(level: profile.level),
+                Text(
+                  profile.isOnline ? l.friendOnline : l.friendOffline,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: profile.isOnline
+                        ? AppColors.accent
+                        : AppPalette.of(context).textSecondary,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            Center(child: LevelBadge(level: profile.level)),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -1610,6 +1639,54 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   ),
               ],
             ),
+            if (!isMe) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed:
+                          _busy ||
+                              profile.isBlocked ||
+                              profile.friendshipStatus == 'pending'
+                          ? null
+                          : profile.friendshipStatus == 'accepted'
+                          ? _message
+                          : _addFriend,
+                      icon: Icon(
+                        profile.friendshipStatus == 'accepted'
+                            ? Icons.chat_bubble_outline_rounded
+                            : Icons.person_add_alt_1_rounded,
+                        size: 19,
+                      ),
+                      label: Text(
+                        profile.friendshipStatus == 'accepted'
+                            ? l.messagesNewChat
+                            : profile.friendshipStatus == 'pending'
+                            ? l.socialRequestPending
+                            : l.socialAddFriend,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                  if (widget.onGift != null) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: profile.isBlocked ? null : widget.onGift,
+                        icon: const Icon(Icons.card_giftcard_rounded, size: 19),
+                        label: Text(
+                          l.giftSendTitle,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
             if (profile.bio?.isNotEmpty == true) ...[
               const SizedBox(height: 8),
               Text(
@@ -1621,52 +1698,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 style: TextStyle(color: AppPalette.of(context).textSecondary),
               ),
             ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed:
-                        _busy ||
-                            profile.isBlocked ||
-                            profile.friendshipStatus == 'pending'
-                        ? null
-                        : profile.friendshipStatus == 'accepted'
-                        ? _message
-                        : _addFriend,
-                    icon: Icon(
-                      profile.friendshipStatus == 'accepted'
-                          ? Icons.chat_bubble_outline_rounded
-                          : Icons.person_add_alt_1_rounded,
-                      size: 19,
-                    ),
-                    label: Text(
-                      profile.friendshipStatus == 'accepted'
-                          ? l.messagesNewChat
-                          : profile.friendshipStatus == 'pending'
-                          ? l.socialRequestPending
-                          : l.socialAddFriend,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-                if (widget.onGift != null) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: profile.isBlocked ? null : widget.onGift,
-                      icon: const Icon(Icons.card_giftcard_rounded, size: 19),
-                      label: Text(
-                        l.giftSendTitle,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
             TextButton.icon(
               key: const ValueKey('room-profile-view-full'),
               onPressed: openProfile,

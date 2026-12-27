@@ -83,6 +83,11 @@ void main() {
       await t.tap(find.byType(ListTile).last);
       await t.pumpAndSettle();
       expect(find.byType(PublicProfileScreen), findsOneWidget);
+      final viewFull = find.byKey(const ValueKey('room-profile-view-full'));
+      await t.ensureVisible(viewFull);
+      await t.pumpAndSettle();
+      await t.tap(viewFull);
+      await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('room-compact-profile')), findsNothing);
       await t.scrollUntilVisible(
         find.byKey(const ValueKey('profile-send-gift')),

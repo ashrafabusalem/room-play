@@ -198,6 +198,8 @@ void main() {
       final l = AppLocalizations.of(t.element(find.byType(RoomScreen)));
       await t.tap(find.byKey(const ValueKey('room-seat-1')));
       await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('room-member-leave-seat')));
+      await t.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('room-leave-seat-confirm')),
         findsOneWidget,
@@ -207,6 +209,8 @@ void main() {
       await t.pumpAndSettle();
       expect(server.seated, isTrue);
       await t.tap(find.byKey(const ValueKey('room-seat-1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('room-member-leave-seat')));
       await t.pumpAndSettle();
       await t.tap(find.text(l.roomLeaveSeat));
       await t.pumpAndSettle();
@@ -310,6 +314,11 @@ void main() {
             .every((r) => r.url.queryParameters['preview'] == '1'),
         isTrue,
       );
+      final viewFull = find.byKey(const ValueKey('room-profile-view-full'));
+      await t.ensureVisible(viewFull);
+      await t.pumpAndSettle();
+      await t.tap(viewFull);
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('public-profile-id-copy')));
       await t.pumpAndSettle();
       expect(copied, '333333');

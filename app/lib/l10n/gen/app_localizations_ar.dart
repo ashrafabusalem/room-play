@@ -1022,6 +1022,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomViewProfile => 'عرض الملف الشخصي';
 
   @override
+  String get roomRemoveFromSeat => 'إنزال من المقعد';
+
+  @override
+  String get roomCloseMicrophone => 'إغلاق المايك';
+
+  @override
+  String get roomOpenMicrophone => 'فتح المايك';
+
+  @override
   String get roomRemoveMember => 'إزالة من الغرفة';
 
   @override

@@ -1922,6 +1922,24 @@ abstract class AppLocalizations {
   /// **'View profile'**
   String get roomViewProfile;
 
+  /// No description provided for @roomRemoveFromSeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from seat'**
+  String get roomRemoveFromSeat;
+
+  /// No description provided for @roomCloseMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Close microphone'**
+  String get roomCloseMicrophone;
+
+  /// No description provided for @roomOpenMicrophone.
+  ///
+  /// In en, this message translates to:
+  /// **'Open microphone'**
+  String get roomOpenMicrophone;
+
   /// No description provided for @roomRemoveMember.
   ///
   /// In en, this message translates to:

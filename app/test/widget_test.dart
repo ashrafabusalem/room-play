@@ -318,7 +318,7 @@ void main() {
     expect(find.text('Keyboard stays open'), findsOneWidget);
     expect(
       tester.widget<Text>(find.text('Keyboard stays open')).style?.fontSize,
-      13,
+      14.5,
     );
   });
 

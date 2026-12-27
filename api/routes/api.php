@@ -113,6 +113,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::patch('/rooms/{room}/seats/{position}/microphone-lock', [RoomController::class, 'lockSeatMicrophone']);
     Route::patch('/rooms/{room}/seats/{position}/mute', [RoomController::class, 'muteSeat']);
     Route::delete('/rooms/{room}/members/{user:public_id}', [RoomController::class, 'removeMember'])->withoutScopedBindings();
+    Route::delete('/rooms/{room}/members/{user:public_id}/seat', [RoomController::class, 'removeFromSeat'])->withoutScopedBindings();
     Route::post('/rooms/{room}/bans/{user:public_id}', [RoomController::class, 'banMember'])->withoutScopedBindings();
     Route::get('/rooms/{room}/bans', [RoomController::class, 'bans']);
     Route::delete('/rooms/{room}/bans/{user:public_id}', [RoomController::class, 'unban'])->withoutScopedBindings();
