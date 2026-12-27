@@ -7,7 +7,6 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_palette.dart';
 import '../../data/social_repository.dart';
 import '../../data/moment_repository.dart';
-import '../../data/room_country.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/image_crop_screen.dart';
@@ -28,6 +27,7 @@ import '../../data/models.dart';
 import 'profile_identity_header.dart';
 import 'profile_banner.dart';
 import 'profile_edit_dialog.dart';
+import 'remove_friend_dialog.dart';
 import 'social_hub_screen.dart';
 
 class PublicProfileScreen extends StatefulWidget {
@@ -69,6 +69,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   late bool _showMoments = widget.initialMoments;
   bool _loadFailed = false;
   bool _momentsLoading = false;
+  bool _momentsFailed = false;
+  bool _scrolled = false;
+  int? _momentsNext;
   List<MomentPost> _moments = const [];
 
   SocialRepository get _repo => SocialRepository(AuthScope.of(context).api);
@@ -245,32 +248,95 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     }
   }
 
-  Future<void> _follow() async {
-    final current = _profile!;
+  /// Runs one profile action at a time and always tells the user if it failed.
+  Future<bool> _act(
+    Future<void> Function() action, {
+    String? forbiddenMessage,
+  }) async {
+    if (_busy) return false;
+    final l = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
-      final updated = await _repo.follow(current.id, !current.isFollowing);
-      if (mounted) setState(() => _profile = updated);
+      await action();
+      return true;
+    } catch (error) {
+      if (mounted) {
+        final forbidden = error is ApiException && error.statusCode == 403;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              forbidden && forbiddenMessage != null
+                  ? forbiddenMessage
+                  : l.profileActionFailed,
+            ),
+          ),
+        );
+      }
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  Future<void> _follow() async {
+    final current = _profile!;
+    await _act(() async {
+      final updated = await _repo.follow(current.id, !current.isFollowing);
+      if (mounted) setState(() => _profile = updated);
+    });
+  }
+
   Future<void> _unfriend() async {
-    if (_profile?.friendshipStatus != 'accepted') return;
-    setState(() => _busy = true);
-    try {
-      await _repo.removeFriend(_profile!.id);
-      if (mounted) await _load();
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    final profile = _profile;
+    if (profile?.friendshipStatus != 'accepted') return;
+    if (!await confirmRemoveFriend(context, profile!.name) || !mounted) return;
+    if (await _act(() => _repo.removeFriend(profile.id)) && mounted) {
+      await _load();
     }
+  }
+
+  Future<void> _respondFriend(bool accept) async {
+    final done = await _act(() async {
+      final request = (await _repo.friendRequests())
+          .where((request) => request.user.id == widget.userId)
+          .firstOrNull;
+      // Already answered elsewhere: the reload below shows the real state.
+      if (request != null) {
+        await _repo.respondFriendRequest(request.id, accept);
+      }
+    });
+    if (done && mounted) await _load();
   }
 
   Future<void> _block() async {
     final profile = _profile!;
-    await _repo.block(profile.id, !profile.isBlocked);
-    if (mounted) await _load();
+    final l = AppLocalizations.of(context);
+    if (!profile.isBlocked) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l.profileBlockTitle(profile.name)),
+          content: Text(l.profileBlockBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l.commonCancel),
+            ),
+            FilledButton(
+              key: const ValueKey('profile-block-confirm'),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l.profileBlock),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    if (await _act(() => _repo.block(profile.id, !profile.isBlocked)) &&
+        mounted) {
+      await _load();
+    }
   }
 
   Future<void> _showProfileSettings() async {
@@ -296,6 +362,13 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                     ? null
                     : () => Navigator.pop(sheetContext, 'unfriend'),
               ),
+            if (profile.friendRequestDirection == 'received')
+              ListTile(
+                key: const ValueKey('profile-decline-friend'),
+                leading: const Icon(Icons.person_off_outlined),
+                title: Text(l.socialDecline),
+                onTap: () => Navigator.pop(sheetContext, 'decline'),
+              ),
             ListTile(
               leading: const Icon(Icons.block_rounded),
               title: Text(
@@ -314,38 +387,35 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
     if (!mounted) return;
     if (action == 'unfriend') await _unfriend();
+    if (action == 'decline') await _respondFriend(false);
     if (action == 'block') await _block();
     if (action == 'report') await _report();
   }
 
   Future<void> _addFriend() async {
     final l10n = AppLocalizations.of(context);
-    await _repo.sendFriendRequest(widget.userId);
-    await _load();
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l10n.socialRequestSent)));
+    if (!await _act(() => _repo.sendFriendRequest(widget.userId)) || !mounted) {
+      return;
     }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(l10n.socialRequestSent)));
+    await _load();
   }
 
   Future<void> _message() async {
-    setState(() => _busy = true);
-    try {
+    await _act(() async {
       final auth = AuthScope.of(context);
       final conversation = await DirectMessageRepository(
         auth.api,
         currentUserId: auth.publicId,
       ).start(widget.userId);
-      if (mounted) {
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ConversationScreen(conversation: conversation),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ConversationScreen(conversation: conversation),
+        ),
+      );
+    }, forbiddenMessage: AppLocalizations.of(context).profileMessagesClosed);
   }
 
   Future<void> _watchGame() async {
@@ -389,11 +459,12 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   Future<void> _report() async {
     final l10n = AppLocalizations.of(context);
     var reason = 'harassment';
-    final details = TextEditingController();
+    var details = '';
     final sent = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
           title: Text(l10n.profileReport),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -422,7 +493,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ),
               const SizedBox(height: 12),
               TextField(
-                controller: details,
+                onChanged: (value) => details = value,
                 maxLength: 1000,
                 maxLines: 3,
                 decoration: InputDecoration(
@@ -437,32 +508,41 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               child: Text(l10n.commonCancel),
             ),
             RaisedActionButton(
-              onPressed: () async {
-                await _repo.report(widget.userId, reason, details.text.trim());
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              },
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(l10n.profileReport),
             ),
           ],
         ),
       ),
     );
-    details.dispose();
-    if (sent == true && mounted) {
+    if (sent != true || !mounted) return;
+    if (await _act(() => _repo.report(widget.userId, reason, details.trim())) &&
+        mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(l10n.profileReportSent)));
     }
   }
 
-  Future<void> _loadMoments() async {
+  Future<void> _loadMoments({bool more = false}) async {
     if (_momentsLoading) return;
-    setState(() => _momentsLoading = true);
+    setState(() {
+      _momentsLoading = true;
+      _momentsFailed = false;
+    });
     try {
-      final posts = await MomentRepository(AuthScope.of(context).api)
-          .feed('explore', userId: widget.userId);
-      if (mounted) setState(() => _moments = posts.items);
+      final posts = await MomentRepository(AuthScope.of(context).api).feed(
+        'explore',
+        before: more ? _momentsNext : null,
+        userId: widget.userId,
+      );
+      if (mounted) {
+        setState(() {
+          _moments = more ? [..._moments, ...posts.items] : posts.items;
+          _momentsNext = posts.next;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _moments = const []);
+      if (mounted) setState(() => _momentsFailed = true);
     } finally {
       if (mounted) setState(() => _momentsLoading = false);
     }
@@ -501,8 +581,33 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
 
   Widget _sectionTitle(String title) => Padding(
     padding: const EdgeInsetsDirectional.only(top: 24, bottom: 12),
-    child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.titleLarge
+          ?.copyWith(fontWeight: FontWeight.w700),
+    ),
   );
+
+  Widget _emptyNote(IconData icon, String text) {
+    final palette = AppPalette.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: palette.textTertiary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text, style: TextStyle(color: palette.textSecondary)),
+          ),
+        ],
+      ),
+    );
+  }
 
   String _relationshipName(String type, AppLocalizations l) => switch (type) {
     'dating' => l.relationshipDating,
@@ -599,18 +704,17 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
       children: [
         _sectionTitle(l.profileRelationships),
         if (profile.relationships.isEmpty)
-          Text(
+          _emptyNote(
+            Icons.favorite_outline_rounded,
             l.relationshipNoConnections,
-            style: TextStyle(color: AppPalette.of(context).textSecondary),
           ),
         for (final relationship in profile.relationships)
           Padding(
             padding: const EdgeInsetsDirectional.only(bottom: 8),
-            child: Material(
-              color: AppPalette.of(context).surfaceAlt,
-              borderRadius: BorderRadius.circular(16),
+            child: _ConnectionCard(
+              tint: _relationshipTint(relationship.type),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -618,8 +722,15 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                       onTap: () => _openProfile(relationship.partner.id),
                       child: Row(
                         children: [
-                          AvatarCircle(user: relationship.partner, size: 42),
-                          const SizedBox(width: 10),
+                          _PairedAvatars(
+                            left: _asUser(profile),
+                            right: relationship.partner,
+                            tint: _relationshipTint(relationship.type),
+                            icon: relationship.type == 'brotherhood'
+                                ? Icons.handshake_rounded
+                                : Icons.favorite_rounded,
+                          ),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -631,7 +742,11 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
                                 ),
+                                const SizedBox(height: 2),
                                 Text(
                                   _relationshipName(relationship.type, l),
                                   style: TextStyle(
@@ -763,6 +878,9 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           OutlinedButton.icon(
             key: const ValueKey('relationship-request'),
             onPressed: _busy ? null : () => _requestRelationship(profile.id),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: AppPalette.of(context).line),
+            ),
             icon: const Icon(Icons.favorite_outline_rounded),
             label: Text(l.relationshipRequest),
           ),
@@ -770,40 +888,86 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     );
   }
 
+  AppUser _asUser(SocialProfile profile) => AppUser(
+    id: profile.id,
+    name: profile.name,
+    level: profile.level,
+    avatarUrl: profile.avatarUrl,
+    avatarFrame: profile.avatarFrame,
+    isOnline: profile.isOnline,
+  );
+
+  static Color _relationshipTint(String type) =>
+      type == 'brotherhood' ? AppColors.accent : AppColors.levelPink;
+
+  Widget _giftWall(SocialProfile profile) {
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final palette = AppPalette.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final gift in profile.gifts)
+            Container(
+              width: ((constraints.maxWidth - 24) / 4).floorToDouble(),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color.alphaBlend(
+                      AppColors.gold.withValues(alpha: .16),
+                      palette.surface,
+                    ),
+                    palette.surface,
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  Text(gift.emoji, style: const TextStyle(fontSize: 30)),
+                  const SizedBox(height: 4),
+                  Text(
+                    arabic ? gift.nameAr : gift.nameEn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  Text(
+                    '×${ProfileStatStrip.compact(gift.receivedCount)}',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: palette.light
+                          ? palette.textPrimary
+                          : AppColors.gold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _about(SocialProfile profile, AppLocalizations l) {
-    final language = Localizations.localeOf(context).languageCode;
-    final flag = profile.countryCode == null
-        ? null
-        : RoomCountry(
-            code: profile.countryCode!,
-            nameEn: '',
-            nameAr: '',
-            roomCount: 0,
-          ).flag;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (flag != null || profile.joinedAt != null) ...[
-          _sectionTitle(l.profileDetails),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (flag != null)
-                Chip(label: Text('$flag ${profile.countryCode}')),
-              if (profile.joinedAt != null)
-                Chip(label: Text(l.profileMemberSince(profile.joinedAt!.year))),
-              LevelBadge(level: profile.level),
-            ],
-          ),
-        ],
         _relationships(profile, l),
+        _sectionTitle(l.profileGiftsReceived),
+        if (profile.gifts.isEmpty)
+          _emptyNote(Icons.card_giftcard_rounded, l.profileNoGifts)
+        else
+          _giftWall(profile),
         _sectionTitle(l.profileChatRooms),
         if (profile.rooms.isEmpty)
-          Text(
-            l.profileNoRooms,
-            style: TextStyle(color: AppPalette.of(context).textSecondary),
-          )
+          _emptyNote(Icons.graphic_eq_rounded, l.profileNoRooms)
         else
           SizedBox(
             height: 126,
@@ -859,10 +1023,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           ),
         _sectionTitle(l.profileGameStats),
         if (profile.gameStats.isEmpty)
-          Text(
-            l.profileNoGames,
-            style: TextStyle(color: AppPalette.of(context).textSecondary),
-          )
+          _emptyNote(Icons.sports_esports_outlined, l.profileNoGames)
         else
           LayoutBuilder(
             builder: (context, constraints) => Wrap(
@@ -873,7 +1034,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                   SizedBox(
                     width: (constraints.maxWidth - 8) / 2,
                     child: Material(
-                      color: AppPalette.of(context).surfaceAlt,
+                      color: AppPalette.of(context).surface,
                       borderRadius: BorderRadius.circular(16),
                       child: Padding(
                         padding: const EdgeInsets.all(6),
@@ -911,44 +1072,6 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ],
             ),
           ),
-        _sectionTitle(l.profileGiftsReceived),
-        if (profile.gifts.isEmpty)
-          Text(
-            l.profileNoGifts,
-            style: TextStyle(color: AppPalette.of(context).textSecondary),
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final gift in profile.gifts)
-                Container(
-                  width: 104,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppPalette.of(context).surfaceAlt,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(gift.emoji, style: const TextStyle(fontSize: 30)),
-                      Text(
-                        language == 'ar' ? gift.nameAr : gift.nameEn,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        '×${gift.receivedCount}',
-                        style: TextStyle(
-                          color: AppPalette.of(context).textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
       ],
     );
   }
@@ -961,16 +1084,22 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   };
 
   Widget _momentsView(AppLocalizations l) {
-    if (_momentsLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
     if (_moments.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(top: 20),
-        child: Text(
-          l.profileNoMoments,
-          style: TextStyle(color: AppPalette.of(context).textSecondary),
-        ),
+        child: _momentsLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _momentsFailed
+            ? Column(
+                children: [
+                  Text(l.errorNetwork, textAlign: TextAlign.center),
+                  TextButton(
+                    onPressed: _loadMoments,
+                    child: Text(l.engagementRetry),
+                  ),
+                ],
+              )
+            : _emptyNote(Icons.auto_awesome_outlined, l.profileNoMoments),
       );
     }
     return Column(
@@ -979,7 +1108,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Material(
-              color: AppPalette.of(context).surfaceAlt,
+              color: AppPalette.of(context).surface,
               borderRadius: BorderRadius.circular(16),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -1031,6 +1160,19 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
               ),
             ),
           ),
+        if (_momentsNext != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: TextButton(
+              key: const ValueKey('profile-moments-more'),
+              onPressed: _momentsLoading
+                  ? null
+                  : () => _loadMoments(more: true),
+              child: Text(
+                _momentsFailed ? l.engagementRetry : l.profileShowMore,
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -1040,9 +1182,21 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     final l10n = AppLocalizations.of(context);
     final profile = _profile;
     if (widget.compact) return _compactProfile(l10n, profile);
+    final palette = AppPalette.of(context);
+    final inPanel = widget.onPanelClose != null;
+    final topInset = MediaQuery.paddingOf(context).top;
+    // White controls over the cover; normal ones once the sheet reaches the bar.
+    final overCover = profile != null && !_scrolled;
     return Scaffold(
-      resizeToAvoidBottomInset: widget.onPanelClose == null,
+      resizeToAvoidBottomInset: !inPanel,
+      extendBodyBehindAppBar: profile != null,
       appBar: AppBar(
+        backgroundColor: overCover ? Colors.transparent : palette.bg,
+        iconTheme: overCover ? const IconThemeData(color: Colors.white) : null,
+        actionsIconTheme: overCover
+            ? const IconThemeData(color: Colors.white)
+            : null,
+        systemOverlayStyle: overCover ? SystemUiOverlayStyle.light : null,
         leading: widget.onPanelBack == null
             ? null
             : widget.panelCanGoBack
@@ -1054,11 +1208,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
                 key: const ValueKey('room-profile-close'),
                 onPressed: widget.onPanelBack,
               ),
-        title: Text(
-          profile?.isMe == true
-              ? l10n.profilePersonalTitle
-              : profile?.name ?? l10n.profileTitle,
-        ),
+        title: overCover ? null : Text(profile?.name ?? l10n.profileTitle),
         actions: [
           if (profile?.isMe == true &&
               !widget.inRoom &&
@@ -1085,243 +1235,282 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
             ),
         ],
       ),
+      bottomNavigationBar: profile == null ? null : _actionBar(profile, l10n),
       body: profile == null
           ? _profileLoadState(l10n)
-          : ListView(
-              key: const ValueKey('personal-profile-content'),
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-              children: [
-                ProfileIdentityHeader(
-                  user: AppUser(
-                    id: profile.id,
-                    name: profile.name,
-                    level: profile.level,
-                    avatarUrl: profile.avatarUrl,
-                    avatarFrame: profile.avatarFrame,
-                    isOnline: profile.isOnline,
+          : NotificationListener<ScrollUpdateNotification>(
+              onNotification: (notification) {
+                if (notification.depth != 0) return false;
+                final scrolled = notification.metrics.pixels > 130;
+                if (scrolled != _scrolled) {
+                  setState(() => _scrolled = scrolled);
+                }
+                return false;
+              },
+              child: ListView(
+                key: const ValueKey('personal-profile-content'),
+                padding: EdgeInsets.only(
+                  bottom: 28 + MediaQuery.paddingOf(context).bottom,
+                ),
+                children: [
+                  ProfileIdentityHeader(
+                    user: _asUser(profile),
+                    bannerUrl: profile.bannerUrl,
+                    bio: profile.bio,
+                    countryCode: profile.countryCode,
+                    joinedYear: profile.joinedAt?.year,
+                    coverHeight: 196 + topInset,
+                    uploading: _uploadingImage,
+                    idKey: const ValueKey('public-profile-id-copy'),
+                    avatarKey: const ValueKey('profile-hero-avatar-edit'),
+                    bannerKey: const ValueKey('profile-hero-banner-edit'),
+                    onCopyId: () => _copyId(profile.id),
+                    onAvatarTap: profile.isMe && !_uploadingImage
+                        ? () => _pickProfileImage(banner: false)
+                        : null,
+                    onBannerTap: profile.isMe && !_uploadingImage
+                        ? () => _pickProfileImage(banner: true)
+                        : null,
                   ),
-                  showPresence: true,
-                  bannerUrl: profile.bannerUrl,
-                  bio: profile.bio,
-                  idKey: const ValueKey('public-profile-id-copy'),
-                  avatarKey: const ValueKey('profile-hero-avatar-edit'),
-                  bannerKey: const ValueKey('profile-hero-banner-edit'),
-                  onCopyId: () => _copyId(profile.id),
-                  onAvatarTap: profile.isMe && !_uploadingImage
-                      ? () => _pickProfileImage(banner: false)
-                      : null,
-                  onBannerTap: profile.isMe && !_uploadingImage
-                      ? () => _pickProfileImage(banner: true)
-                      : null,
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    Expanded(
-                      child: _Stat(
-                        value: profile.following,
-                        label: l10n.profileFollowing,
-                        onTap: profile.blockedBy || profile.isBlocked
-                            ? null
-                            : () => _openSocialTab(2),
-                        statKey: const ValueKey('public-profile-following'),
-                      ),
-                    ),
-                    Expanded(
-                      child: _Stat(
-                        value: profile.followers,
-                        label: l10n.profileFollowers,
-                        onTap: profile.blockedBy || profile.isBlocked
-                            ? null
-                            : () => _openSocialTab(1),
-                        statKey: const ValueKey('public-profile-followers'),
-                      ),
-                    ),
-                    Expanded(
-                      child: _Stat(
-                        value: _friendsCount,
-                        label: l10n.profileFriends,
-                        onTap: profile.blockedBy || profile.isBlocked
-                            ? null
-                            : () => _openSocialTab(0),
-                        statKey: const ValueKey('public-profile-friends'),
-                      ),
-                    ),
-                  ],
-                ),
-                if (!profile.isMe && !profile.blockedBy) ...[
-                  const SizedBox(height: 20),
-                  _profileActions(profile, l10n),
-                ],
-                if (profile.isMe && widget.onGift != null) ...[
-                  const SizedBox(height: 16),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FilledButton.icon(
-                      key: const ValueKey('profile-send-self-gift'),
-                      onPressed: widget.onGift,
-                      icon: const Icon(Icons.card_giftcard_rounded, size: 18),
-                      label: Text(l10n.giftSendTitle),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ProfileStatStrip(
+                          stats: [
+                            for (final stat in [
+                              (
+                                'following',
+                                profile.following,
+                                l10n.profileFollowing,
+                                2,
+                              ),
+                              (
+                                'followers',
+                                profile.followers,
+                                l10n.profileFollowers,
+                                1,
+                              ),
+                              (
+                                'friends',
+                                _friendsCount,
+                                l10n.profileFriends,
+                                0,
+                              ),
+                            ])
+                              (
+                                key: ValueKey('public-profile-${stat.$1}'),
+                                value: stat.$2,
+                                label: stat.$3,
+                                onTap: profile.blockedBy || profile.isBlocked
+                                    ? null
+                                    : () => _openSocialTab(stat.$4),
+                              ),
+                          ],
+                        ),
+                        if (profile.friendshipStatus == 'accepted' &&
+                            profile.activeGame != null) ...[
+                          const SizedBox(height: 12),
+                          Material(
+                            color: AppColors.primary.withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(18),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              leading: const Icon(
+                                Icons.sports_esports_rounded,
+                                color: AppColors.primaryAlt,
+                              ),
+                              title: Text(
+                                l10n.profileWatchGame,
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                              trailing: const Icon(
+                                Icons.play_circle_fill_rounded,
+                                color: AppColors.primaryAlt,
+                              ),
+                              onTap: _busy ? null : _watchGame,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _ProfileTab(
+                                tabKey: const ValueKey('profile-about-tab'),
+                                label: l10n.profileAboutTab,
+                                selected: !_showMoments,
+                                onTap: () =>
+                                    setState(() => _showMoments = false),
+                              ),
+                            ),
+                            Expanded(
+                              child: _ProfileTab(
+                                tabKey: const ValueKey('profile-moments-tab'),
+                                label: l10n.profileMomentsTab(
+                                  profile.momentsCount,
+                                ),
+                                selected: _showMoments,
+                                onTap: () {
+                                  setState(() => _showMoments = true);
+                                  if (_moments.isEmpty) _loadMoments();
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_showMoments)
+                          _momentsView(l10n)
+                        else
+                          _about(profile, l10n),
+                      ],
                     ),
                   ),
                 ],
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _ProfileTab(
-                        tabKey: const ValueKey('profile-about-tab'),
-                        label: l10n.profileAboutTab,
-                        selected: !_showMoments,
-                        onTap: () => setState(() => _showMoments = false),
-                      ),
-                    ),
-                    Expanded(
-                      child: _ProfileTab(
-                        tabKey: const ValueKey('profile-moments-tab'),
-                        label: l10n.profileMomentsTab(profile.momentsCount),
-                        selected: _showMoments,
-                        onTap: () {
-                          setState(() => _showMoments = true);
-                          if (_moments.isEmpty) _loadMoments();
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                if (_showMoments) _momentsView(l10n) else _about(profile, l10n),
-              ],
+              ),
             ),
+    );
+  }
+
+  /// The one place to act on a profile, always in reach of the thumb.
+  Widget? _actionBar(SocialProfile profile, AppLocalizations l) {
+    final Widget content;
+    if (profile.isMe) {
+      if (widget.onGift == null) return null;
+      content = SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: const ValueKey('profile-send-self-gift'),
+          onPressed: widget.onGift,
+          icon: const Icon(Icons.card_giftcard_rounded, size: 18),
+          label: Text(l.giftSendTitle),
+        ),
+      );
+    } else if (profile.blockedBy) {
+      return null;
+    } else if (profile.isBlocked) {
+      content = SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(
+          key: const ValueKey('profile-unblock'),
+          onPressed: _busy ? null : _block,
+          child: Text(l.profileUnblock),
+        ),
+      );
+    } else {
+      content = _profileActions(profile, l);
+    }
+    final palette = AppPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.bgElevated,
+        border: Border(top: BorderSide(color: palette.divider)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: content,
+        ),
+      ),
     );
   }
 
   Widget _profileActions(SocialProfile profile, AppLocalizations l) {
     final friends = profile.friendshipStatus == 'accepted';
     final pending = profile.friendshipStatus == 'pending';
-    final unavailable = _busy || profile.isBlocked;
-    return Column(
+    final received = pending && profile.friendRequestDirection == 'received';
+    final (label, icon, action) = friends
+        ? (l.messagesNewChat, Icons.chat_bubble_rounded, _message)
+        : received
+        ? (l.socialAccept, Icons.how_to_reg_rounded, () => _respondFriend(true))
+        : pending
+        ? (l.socialRequestPending, Icons.schedule_rounded, null)
+        : (l.socialAddFriend, Icons.person_add_alt_1_rounded, _addFriend);
+    const shape = StadiumBorder();
+    const labelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w700);
+    return Row(
+      key: const ValueKey('profile-action-row'),
       children: [
-        Row(
-          key: const ValueKey('profile-action-row'),
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              flex: 3,
-              child: FilledButton.icon(
-                key: const ValueKey('profile-primary-action'),
-                onPressed: unavailable || pending
-                    ? null
-                    : friends
-                    ? _message
-                    : _addFriend,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                icon: Icon(
-                  friends
-                      ? Icons.chat_bubble_outline_rounded
-                      : pending
-                      ? Icons.schedule_rounded
-                      : Icons.person_add_alt_1_rounded,
-                  size: 18,
-                ),
-                label: Text(
-                  friends
-                      ? l.messagesNewChat
-                      : pending
-                      ? (profile.friendRequestDirection == 'received'
-                            ? l.socialRequestReceived
-                            : l.socialRequestPending)
-                      : l.socialAddFriend,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
+        Expanded(
+          flex: 3,
+          child: FilledButton.icon(
+            key: const ValueKey('profile-primary-action'),
+            onPressed: _busy ? null : action,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: shape,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: Tooltip(
-                message: profile.isFollowing
-                    ? l.profileUnfollow
-                    : l.profileFollow,
-                child: OutlinedButton(
-                  key: const ValueKey('profile-follow'),
-                  onPressed: unavailable ? null : _follow,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 12,
-                    ),
-                    side: BorderSide(color: AppPalette.of(context).line),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(
-                    profile.isFollowing ? l.profileFollowing : l.profileFollow,
-                    maxLines: 2,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppPalette.of(context).textPrimary,
-                    ),
-                  ),
-                ),
-              ),
+            icon: Icon(icon, size: 18),
+            label: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: labelStyle,
             ),
-            if (widget.onGift != null) ...[
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                key: const ValueKey('profile-send-gift'),
-                tooltip: l.giftSendTitle,
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: unavailable ? null : widget.onGift,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.card_giftcard_rounded, size: 21),
-              ),
-            ],
-          ],
-        ),
-        if (friends && profile.activeGame != null)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            leading: const Icon(
-              Icons.sports_esports_outlined,
-              color: AppColors.primary,
-            ),
-            title: Text(
-              l.profileWatchGame,
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            trailing: const Icon(Icons.play_circle_outline_rounded),
-            onTap: unavailable ? null : _watchGame,
           ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 2,
+          child: Tooltip(
+            message: profile.isFollowing ? l.profileUnfollow : l.profileFollow,
+            child: OutlinedButton(
+              key: const ValueKey('profile-follow'),
+              onPressed: _busy ? null : _follow,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                side: BorderSide(color: AppPalette.of(context).line),
+                shape: shape,
+              ),
+              child: Text(
+                profile.isFollowing ? l.profileFollowing : l.profileFollow,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: labelStyle.copyWith(
+                  color: AppPalette.of(context).textPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (!friends) ...[
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            key: const ValueKey('profile-message'),
+            tooltip: l.messagesNewChat,
+            style: IconButton.styleFrom(
+              backgroundColor: AppPalette.of(context).surfaceHigh,
+              foregroundColor: AppPalette.of(context).textPrimary,
+            ),
+            onPressed: _busy ? null : _message,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+          ),
+        ],
+        if (widget.onGift != null) ...[
+          const SizedBox(width: 8),
+          IconButton.filledTonal(
+            key: const ValueKey('profile-send-gift'),
+            tooltip: l.giftSendTitle,
+            style: IconButton.styleFrom(
+              backgroundColor: AppColors.gold,
+              foregroundColor: AppColors.surface,
+            ),
+            onPressed: _busy ? null : widget.onGift,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: const Icon(Icons.card_giftcard_rounded, size: 21),
+          ),
+        ],
       ],
     );
   }
 
   Widget _compactProfile(AppLocalizations l, SocialProfile? profile) {
-    if (profile == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    if (profile == null) return _profileLoadState(l);
     void openProfile() {
       if (widget.onOpenFullProfile != null) {
         widget.onOpenFullProfile!();
@@ -1514,6 +1703,67 @@ class _ProfileAvatar extends StatelessWidget {
   );
 }
 
+/// Tinted surface for a couple or a brotherhood.
+class _ConnectionCard extends StatelessWidget {
+  const _ConnectionCard({required this.tint, required this.child});
+  final Color tint;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppPalette.of(context).surface,
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
+    child: Ink(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.centerStart,
+          end: AlignmentDirectional.centerEnd,
+          colors: [tint.withValues(alpha: .28), tint.withValues(alpha: .04)],
+        ),
+      ),
+      child: child,
+    ),
+  );
+}
+
+class _PairedAvatars extends StatelessWidget {
+  const _PairedAvatars({
+    required this.left,
+    required this.right,
+    required this.tint,
+    required this.icon,
+  });
+  final AppUser left;
+  final AppUser right;
+  final Color tint;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 98,
+    height: 52,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        PositionedDirectional(
+          start: 0,
+          child: AvatarCircle(user: left, size: 52),
+        ),
+        PositionedDirectional(
+          end: 0,
+          child: AvatarCircle(user: right, size: 52),
+        ),
+        CircleAvatar(
+          radius: 13,
+          backgroundColor: tint,
+          child: Icon(icon, size: 15, color: Colors.white),
+        ),
+      ],
+    ),
+  );
+}
+
 class _ProfileTab extends StatelessWidget {
   const _ProfileTab({
     required this.tabKey,
@@ -1539,8 +1789,8 @@ class _ProfileTab extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 15,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
               color: selected
                   ? AppPalette.of(context).textPrimary
                   : AppPalette.of(context).textSecondary,
@@ -1548,8 +1798,12 @@ class _ProfileTab extends StatelessWidget {
           ),
         ),
         Container(
-          height: 2,
-          color: selected ? AppColors.primary : AppPalette.of(context).divider,
+          height: 4,
+          width: 28,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(2),
+          ),
         ),
       ],
     ),

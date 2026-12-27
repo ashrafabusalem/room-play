@@ -18,16 +18,27 @@ void main() {
       final api = ApiClient(
         baseUrl: 'https://example.test',
         httpClient: MockClient((request) async {
-          calls.add('${request.method} ${request.url.path}${request.url.hasQuery ? '?${request.url.query}' : ''}');
+          calls.add(
+            '${request.method} ${request.url.path}${request.url.hasQuery ? '?${request.url.query}' : ''}',
+          );
           if (request.url.path == '/api/friends') {
             return http.Response(
-              jsonEncode({'friends': [{'id': '200001', 'name': 'Friend'}]}),
+              jsonEncode({
+                'friends': [
+                  {'id': '200001', 'name': 'Friend'},
+                ],
+              }),
               200,
             );
           }
           if (request.url.path == '/api/search') {
             return http.Response(
-              jsonEncode({'users': [{'id': '300001', 'name': 'Stranger'}], 'rooms': []}),
+              jsonEncode({
+                'users': [
+                  {'id': '300001', 'name': 'Stranger'},
+                ],
+                'rooms': [],
+              }),
               200,
             );
           }
@@ -75,17 +86,22 @@ void main() {
       final sheet = tester.getSize(find.byKey(const Key('room-invite-sheet')));
       expect(sheet.height, greaterThan(400));
 
-      await tester.enterText(find.byKey(const Key('room-invite-search')), 'Stranger');
+      await tester.enterText(
+        find.byKey(const Key('room-invite-search')),
+        'Stranger',
+      );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('room-invite-user-300001')), findsOneWidget);
       expect(find.text('Friend'), findsNothing);
       expect(calls, contains('GET /api/search?q=Stranger'));
 
-      await tester.tap(find.descendant(
-        of: find.byKey(const Key('room-invite-user-300001')),
-        matching: find.byType(FilledButton),
-      ));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('room-invite-user-300001')),
+          matching: find.byType(FilledButton),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(calls, contains('POST /api/rooms/123456/invitations/300001'));
       expect(find.byKey(const Key('room-invite-sheet')), findsOneWidget);

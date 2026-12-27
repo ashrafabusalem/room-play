@@ -15,6 +15,7 @@ import '../auth/auth_controller.dart';
 import '../rooms/room_screen.dart';
 import 'add_friend_screen.dart';
 import 'public_profile_screen.dart';
+import 'remove_friend_dialog.dart';
 
 class SocialHubScreen extends StatefulWidget {
   const SocialHubScreen({
@@ -174,33 +175,52 @@ class _SocialHubScreenState extends State<SocialHubScreen>
     }
   }
 
-  Future<void> _respondFriend(FriendRequestItem request, bool accept) async {
-    await _repo.respondFriendRequest(request.id, accept);
-    await _load();
+  bool _acting = false;
+
+  /// Runs one list action, telling the user when it did not go through.
+  Future<void> _act(Future<void> Function() action) async {
+    if (_acting) return;
+    _acting = true;
+    try {
+      await action();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).profileActionFailed),
+          ),
+        );
+      }
+    } finally {
+      _acting = false;
+      if (mounted) await _load();
+    }
   }
+
+  Future<void> _respondFriend(FriendRequestItem request, bool accept) =>
+      _act(() => _repo.respondFriendRequest(request.id, accept));
 
   Future<void> _removeFriend(AppUser user) async {
-    await _repo.removeFriend(user.id);
-    await _load();
+    if (!await confirmRemoveFriend(context, user.name) || !mounted) return;
+    await _act(() => _repo.removeFriend(user.id));
   }
 
-  Future<void> _removeFollower(AppUser user) async {
-    await _repo.removeFollower(user.id);
-    await _load();
-  }
+  Future<void> _removeFollower(AppUser user) =>
+      _act(() => _repo.removeFollower(user.id));
 
-  Future<void> _unfollow(AppUser user) async {
-    await _repo.follow(user.id, false);
-    await _load();
-  }
+  Future<void> _unfollow(AppUser user) =>
+      _act(() => _repo.follow(user.id, false));
 
   Future<void> _respondInvite(RoomInvitationItem invite, bool accept) async {
-    final room = await _repo.respondRoomInvitation(invite.id, accept);
-    await _load();
-    if (room != null && mounted) {
+    Room? room;
+    await _act(() async {
+      room = await _repo.respondRoomInvitation(invite.id, accept);
+    });
+    final joined = room;
+    if (joined != null && mounted) {
       await Navigator.of(
         context,
-      ).push(MaterialPageRoute<void>(builder: (_) => RoomScreen(room: room)));
+      ).push(MaterialPageRoute<void>(builder: (_) => RoomScreen(room: joined)));
     }
   }
 

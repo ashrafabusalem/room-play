@@ -162,7 +162,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         final chat = find.byKey(const ValueKey('room-chat-panel'));
-        final controls = find.byKey(const ValueKey('room-music-button'));
+        final controls = find.byKey(const ValueKey('room-tools-button'));
         expect(player.resumes, 1);
         expect(find.byType(RoomMusicEqualizer), findsNothing);
         expect(find.text(language == 'ar' ? 'مقطع' : 'Track'), findsNothing);

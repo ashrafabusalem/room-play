@@ -41,8 +41,15 @@ class RoomChatFilters extends StatelessWidget {
         options.where((o) => o.$1 == selected).firstOrNull ?? options.first;
     return Align(
       alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
       child: TextButton.icon(
         key: const ValueKey('room-chat-filter'),
+        style: TextButton.styleFrom(
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 30),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         icon: current.$4 == null
             ? Icon(current.$3, size: 16)
             : AvatarCircle(user: current.$4!, size: 20),

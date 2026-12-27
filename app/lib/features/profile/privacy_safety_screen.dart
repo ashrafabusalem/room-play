@@ -25,6 +25,7 @@ class PrivacySafetyScreen extends StatefulWidget {
 class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
   late String _privacy = widget.messagePrivacy;
   List<AppUser>? _blocked;
+  bool _blockedFailed = false;
   bool _saving = false;
   late bool _showOnline = widget.showOnlineStatus;
   bool _savingOnline = false;
@@ -35,15 +36,24 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_blocked == null) _loadBlocked();
+    if (_blocked == null && !_blockedFailed) _loadBlocked();
+  }
+
+  void _showError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+    );
   }
 
   Future<void> _loadBlocked() async {
+    if (_blockedFailed) setState(() => _blockedFailed = false);
     try {
       final users = await _repository.blockedUsers();
       if (mounted) setState(() => _blocked = users);
     } catch (_) {
-      if (mounted) setState(() => _blocked = []);
+      // An outage must not read as "you haven't blocked anyone".
+      if (mounted) setState(() => _blockedFailed = true);
     }
   }
 
@@ -57,6 +67,7 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
       await _repository.updateMessagePrivacy(value);
     } catch (_) {
       if (mounted) setState(() => _privacy = previous);
+      _showError();
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -102,8 +113,13 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
       ),
     );
     if (confirmed != true) return;
-    await _repository.block(user.id, false);
-    await _loadBlocked();
+    if (!mounted) return;
+    try {
+      await _repository.block(user.id, false);
+      if (mounted) await _loadBlocked();
+    } catch (_) {
+      _showError();
+    }
   }
 
   @override
@@ -138,6 +154,7 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
+            key: ValueKey('message-privacy-$_privacy'),
             initialValue: _privacy,
             decoration: InputDecoration(
               suffixIcon: _saving
@@ -174,7 +191,19 @@ class _PrivacySafetyScreenState extends State<PrivacySafetyScreen> {
             style: TextStyle(color: AppPalette.of(context).textSecondary),
           ),
           const SizedBox(height: 12),
-          if (_blocked == null)
+          if (_blockedFailed)
+            Center(
+              child: Column(
+                children: [
+                  Text(l10n.errorNetwork, textAlign: TextAlign.center),
+                  TextButton(
+                    onPressed: _loadBlocked,
+                    child: Text(l10n.engagementRetry),
+                  ),
+                ],
+              ),
+            )
+          else if (_blocked == null)
             const Center(child: CircularProgressIndicator())
           else if (_blocked!.isEmpty)
             Padding(

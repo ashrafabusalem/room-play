@@ -23,6 +23,7 @@ Future<List<http.Request>> pumpModernPublicProfile(
   String direction = 'sent',
   bool blockedBy = false,
   VoidCallback? onGift,
+  bool failActions = false,
 }) async {
   t.view.physicalSize = const Size(360, 740);
   t.view.devicePixelRatio = 1;
@@ -56,6 +57,27 @@ Future<List<http.Request>> pumpModernPublicProfile(
         status = null;
       }
       if (path.endsWith('/friend-requests/333333')) status = 'pending';
+      if (failActions && request.method != 'GET') {
+        return http.Response(
+          jsonEncode({'message': 'Unavailable'}),
+          path.endsWith('/conversations') ? 403 : 500,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (path.endsWith('/friend-requests')) {
+        return http.Response(
+          jsonEncode({
+            'requests': [
+              {
+                'id': '77',
+                'user': {'id': '333333', 'name': 'Shaker'},
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
       return http.Response(
         jsonEncode({'profile': profile()}),
         200,
@@ -190,6 +212,13 @@ void main() {
           await t.pumpAndSettle();
           await t.tap(find.byKey(const ValueKey('profile-remove-friend')));
           await t.pumpAndSettle();
+          // Nothing is removed until the person confirms.
+          expect(
+            requests.any((r) => r.url.path.endsWith('/friends/333333')),
+            isFalse,
+          );
+          await t.tap(find.byKey(const ValueKey('remove-friend-confirm')));
+          await t.pumpAndSettle();
           expect(
             requests.any(
               (r) =>
@@ -216,7 +245,18 @@ void main() {
           );
           final action = find.byKey(const ValueKey('profile-primary-action'));
           await t.ensureVisible(action);
-          expect(t.widget<FilledButton>(action).onPressed, isNull);
+          // A sent request waits; a received one is answered right here.
+          expect(
+            t.widget<FilledButton>(action).onPressed,
+            direction == 'sent' ? isNull : isNotNull,
+          );
+          if (direction == 'received') {
+            await t.tap(action);
+            await t.pumpAndSettle();
+            final answer = requests.singleWhere((r) => r.method == 'PATCH');
+            expect(answer.url.path, endsWith('/friend-requests/77'));
+            expect(jsonDecode(answer.body), {'accept': true});
+          }
           expect(requests.where((r) => r.method == 'POST'), isEmpty);
           expect(t.takeException(), isNull);
           await t.pumpWidget(const SizedBox());
@@ -228,6 +268,55 @@ void main() {
     ) async {
       await pumpModernPublicProfile(t, language, blockedBy: true);
       expect(find.byKey(const ValueKey('profile-action-row')), findsNothing);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+    testWidgets('failed actions are reported and stay usable $language', (
+      t,
+    ) async {
+      await pumpModernPublicProfile(
+        t,
+        language,
+        friendship: null,
+        failActions: true,
+      );
+      final l = AppLocalizations.of(
+        t.element(find.byType(PublicProfileScreen)),
+      );
+      final follow = find.byKey(const ValueKey('profile-follow'));
+      await t.tap(follow);
+      await t.pumpAndSettle();
+      expect(find.text(l.profileActionFailed), findsOneWidget);
+      expect(t.widget<OutlinedButton>(follow).onPressed, isNotNull);
+      ScaffoldMessenger.of(t.element(follow)).removeCurrentSnackBar();
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('profile-message')));
+      await t.pumpAndSettle();
+      expect(find.text(l.profileMessagesClosed), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+    testWidgets('blocking asks first $language', (t) async {
+      final requests = await pumpModernPublicProfile(t, language);
+      final l = AppLocalizations.of(
+        t.element(find.byType(PublicProfileScreen)),
+      );
+      bool blocked() => requests.any((r) => r.url.path.endsWith('/block'));
+      Future<void> openBlock() async {
+        await t.tap(find.byKey(const ValueKey('profile-more')));
+        await t.pumpAndSettle();
+        await t.tap(find.text(l.profileBlock));
+        await t.pumpAndSettle();
+      }
+
+      await openBlock();
+      await t.tap(find.text(l.commonCancel));
+      await t.pumpAndSettle();
+      expect(blocked(), isFalse);
+      await openBlock();
+      await t.tap(find.byKey(const ValueKey('profile-block-confirm')));
+      await t.pumpAndSettle();
+      expect(blocked(), isTrue);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });

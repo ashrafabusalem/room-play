@@ -22,6 +22,8 @@ MomentRepository _repository(BuildContext c) =>
     MomentRepository(AuthScope.of(c).api);
 void _error(BuildContext c) => ScaffoldMessenger.of(c)
     .showSnackBar(SnackBar(content: Text(AppLocalizations.of(c).momentsError)));
+// These boxes are dark in both themes, so what is typed in them is light.
+const _momentText = TextStyle(color: AppColors.textPrimary);
 InputDecoration _momentInput(String hint) => InputDecoration(
   hintText: hint,
   hintStyle: const TextStyle(color: AppColors.textSecondary),
@@ -241,6 +243,7 @@ class _MomentsScreenState extends State<MomentsScreen> {
                   maxLines: 7,
                   maxLength: 2000,
                   onChanged: (value) => update(() => draft = value),
+                  style: _momentText,
                   decoration: _momentInput(l.momentsCaption),
                 ),
               ],
@@ -953,6 +956,7 @@ class _ComposerState extends State<_ComposerScreen> {
               maxLength: 2000,
               minLines: 3,
               maxLines: 8,
+              style: _momentText,
               decoration: _momentInput(l.momentsCaption),
               onChanged: (_) => setState(() {}),
             ),
@@ -1265,6 +1269,7 @@ class _CommentsState extends State<_CommentsScreen> {
                           maxLength: 1000,
                           minLines: 1,
                           maxLines: 4,
+                          style: _momentText,
                           decoration: _momentInput(l.momentsCommentHint),
                         ),
                       ),
@@ -1353,6 +1358,7 @@ class _ReportState extends State<_ReportScreen> {
             maxLength: 500,
             minLines: 3,
             maxLines: 6,
+            style: _momentText,
             decoration: _momentInput(l.momentsReportHint),
           ),
           FilledButton(

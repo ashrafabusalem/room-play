@@ -20,6 +20,7 @@ class RoomInvitationController extends Controller
     {
         $items = RoomInvitation::where('invitee_id', $request->user()->id)->where('status', 'pending')
             ->whereHas('room', fn ($q) => $q->whereNull('closed_at'))
+            ->whereHas('inviter', fn ($q) => $q->whereNull('blocked_at'))
             ->with(['room.host', 'room.members.user', 'room.seats.user', 'inviter'])->latest()->get();
         return response()->json(['invitations' => $items->map(fn ($invite) => [
             'id' => (string) $invite->id,

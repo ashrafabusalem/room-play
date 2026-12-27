@@ -9,8 +9,9 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/appearance_controller.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/auth/auth_gate.dart';
-import 'features/rooms/room_link_screen.dart';
 import 'features/rooms/room_bubble.dart';
+import 'features/rooms/room_effect_settings.dart';
+import 'features/rooms/room_link_screen.dart';
 import 'features/rooms/room_music_player.dart';
 import 'features/rooms/room_share_link.dart';
 import 'l10n/gen/app_localizations.dart';
@@ -34,6 +35,7 @@ Future<void> main() async {
   await localeController.load();
   final appearanceController = AppearanceController();
   await appearanceController.load();
+  await RoomEffectSettings.instance.load();
 
   // The session is restored asynchronously; AuthGate holds a blank screen until
   // it resolves rather than flashing the login form at a signed-in user.

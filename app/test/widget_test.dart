@@ -256,7 +256,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ID: r_chill'), findsOneWidget);
-    expect(find.text('Open'), findsWidgets);
+    expect(find.byIcon(Icons.add_rounded), findsWidgets);
     // The compact default chat may scroll older messages out of view.
     expect(find.text('Princess'), findsWidgets);
     expect(find.byKey(const ValueKey('room-chat-panel')), findsOneWidget);
@@ -297,13 +297,9 @@ void main() {
     }
 
     expect(FocusManager.instance.primaryFocus, same(composerFocus));
-    expect(
-      tester
-          .widgetList<Offstage>(find.byType(Offstage, skipOffstage: false))
-          .where((w) => w.offstage)
-          .length,
-      greaterThanOrEqualTo(2),
-    );
+    // The seats and the bar's buttons make way for the message being typed.
+    expect(find.byKey(const ValueKey('room-seat-grid')), findsNothing);
+    expect(find.byKey(const ValueKey('room-tools-button')), findsNothing);
     final keyboardTop =
         (tester.view.physicalSize.height - 700) / tester.view.devicePixelRatio;
     expect(tester.getBottomRight(composer).dy, lessThan(keyboardTop));
@@ -351,7 +347,9 @@ void main() {
     await tester.tap(find.text('Chill & Talk'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Game'));
+    await tester.tap(find.byKey(const ValueKey('room-tools-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('room-game-button')));
     await tester.pumpAndSettle();
     expect(find.text('Who’s the Spy?'), findsNothing);
     expect(find.text('Truth or Dare'), findsNothing);
@@ -361,20 +359,15 @@ void main() {
     );
   });
 
-  testWidgets('mic button toggles the seat mute badge', (tester) async {
+  testWidgets('the audience has no microphone button', (tester) async {
     await _pumpApp(tester);
 
     await _scrollHomeTo(tester, 'Chill & Talk');
     await tester.tap(find.text('Chill & Talk'));
     await tester.pumpAndSettle();
 
-    // "You" starts muted, so a mic_off badge is on the seat.
-    expect(find.byIcon(Icons.mic_off_rounded), findsWidgets);
-
-    await tester.tap(find.text('Mic'));
-    await tester.pumpAndSettle();
-
-    expect(find.byIcon(Icons.mic_rounded), findsWidgets);
+    expect(find.byKey(const ValueKey('room-tools-button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('room-mic-toggle')), findsNothing);
   });
 
   testWidgets('bottom nav reaches the profile tab', (tester) async {
@@ -891,7 +884,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Alex'), findsOneWidget);
-    expect(find.text('ID: 567185'), findsNothing);
+    expect(find.text('ID: 567185'), findsOneWidget);
     expect(find.byKey(const ValueKey('profile-open-details')), findsOneWidget);
     await _scrollProfileTo(tester, find.text('Profile visitors'));
     expect(
@@ -932,7 +925,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Following'), findsNothing);
+    expect(find.byKey(const ValueKey('profile-my-following')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('profile-open-details')));
     await tester.pumpAndSettle();
     expect(find.text('ID: 567185'), findsOneWidget);

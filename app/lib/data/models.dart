@@ -120,8 +120,13 @@ class Seat {
     this.locked = false,
     this.micLocked = false,
     this.reaction,
+    this.reservedForId,
+    this.reservedForName,
   });
 
+  /// Set when the owner or a moderator stepped away and kept this seat.
+  final String? reservedForId;
+  final String? reservedForName;
   final int index;
   final AppUser? user;
   final bool locked;
@@ -135,6 +140,8 @@ class Seat {
     user: clearUser ? null : (user ?? this.user),
     locked: locked ?? this.locked,
     micLocked: micLocked,
+    reservedForId: reservedForId,
+    reservedForName: reservedForName,
     reaction: clearUser || (user != null && user.id != this.user?.id)
         ? null
         : reaction,
@@ -146,6 +153,8 @@ class Seat {
       index: (json['position'] as num?)?.toInt() ?? 0,
       locked: json['is_locked'] as bool? ?? false,
       micLocked: json['mic_locked'] as bool? ?? false,
+      reservedForId: (json['reserved_for'] as Map?)?['id'] as String?,
+      reservedForName: (json['reserved_for'] as Map?)?['name'] as String?,
       reaction: json['reaction'] as Map<String, dynamic>?,
       user: rawUser is Map<String, dynamic>
           ? AppUser.fromJson({
@@ -156,6 +165,29 @@ class Seat {
           : null,
     );
   }
+}
+
+/// A room's level comes from the Gold gifted inside it.
+class RoomLevel {
+  const RoomLevel({this.number = 1, this.gold = 0, this.from = 0, this.next});
+
+  final int number;
+  final int gold;
+  final int from;
+
+  /// Total Gold at which the next level starts; null at the top level.
+  final int? next;
+
+  double get progress => next == null || next! <= from
+      ? 1
+      : ((gold - from) / (next! - from)).clamp(0.0, 1.0);
+
+  factory RoomLevel.fromJson(Map<String, dynamic> json) => RoomLevel(
+    number: (json['number'] as num?)?.toInt() ?? 1,
+    gold: (json['gold'] as num?)?.toInt() ?? 0,
+    from: (json['from'] as num?)?.toInt() ?? 0,
+    next: (json['next'] as num?)?.toInt(),
+  );
 }
 
 class Room {
@@ -193,6 +225,7 @@ class Room {
     this.weddingGroom,
     this.weddingBride,
     this.courtroomRoles = const {},
+    this.level,
   });
 
   final String id;
@@ -230,6 +263,9 @@ class Room {
   final AppUser? weddingGroom;
   final AppUser? weddingBride;
   final Map<String, AppUser?> courtroomRoles;
+
+  /// Null when the server is older than room levels.
+  final RoomLevel? level;
 
   Room copyWith({
     List<Seat>? seats,
@@ -277,6 +313,7 @@ class Room {
     weddingGroom: weddingGroom,
     weddingBride: weddingBride,
     courtroomRoles: courtroomRoles,
+    level: level,
   );
 
   factory Room.fromJson(Map<String, dynamic> json, {String? currentUserId}) {
@@ -311,6 +348,9 @@ class Room {
       members: members,
       tag: json['tag'] as String? ?? 'chatting',
       roomType: json['room_type'] as String? ?? 'normal',
+      level: json['level'] is Map<String, dynamic>
+          ? RoomLevel.fromJson(json['level'] as Map<String, dynamic>)
+          : null,
       courtroomRoles: (json['courtroom'] as Map<String, dynamic>? ?? const {})
           .map(
             (role, person) => MapEntry(

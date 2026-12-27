@@ -173,7 +173,7 @@ void main() {
         );
         await t.tap(avatar);
         await t.pumpAndSettle();
-        expect(t.widget<ListTile>(friend).onTap, isNull);
+        expect(t.widget<IconButton>(friend).onPressed, isNull);
         await t.tap(find.byKey(const ValueKey('room-member-gift')));
         await t.pumpAndSettle();
         final recipient = t.widget<DropdownButtonFormField<AppUser>>(
@@ -219,7 +219,9 @@ void main() {
             find.text(l.roomActivityFavorite('Shaker', 'Zafer room')),
             findsOneWidget,
           );
-          await t.tap(find.text(l.roomControlGame));
+          await t.tap(find.byKey(const ValueKey('room-tools-button')));
+          await t.pumpAndSettle();
+          await t.tap(find.byKey(const ValueKey('room-game-button')));
           await t.pumpAndSettle();
           expect(
             find.text(l.spyTitle),

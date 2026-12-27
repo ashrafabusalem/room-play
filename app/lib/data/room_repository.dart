@@ -241,7 +241,8 @@ class RoomRepository {
 
   Future<Room> takeSeat(String id, int position) =>
       _room(_api.put('/rooms/$id/seats/$position'));
-  Future<Room> leaveSeat(String id) => _room(_api.delete('/rooms/$id/seat'));
+  Future<Room> leaveSeat(String id, {bool reserve = false}) =>
+      _room(_api.delete('/rooms/$id/seat${reserve ? '?reserve=1' : ''}'));
   Future<Room> microphone(String id, {required bool muted}) =>
       _room(_api.patch('/rooms/$id/microphone', body: {'muted': muted}));
   Future<Room> lockSeat(String id, int position, {required bool locked}) =>

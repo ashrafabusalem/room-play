@@ -36,7 +36,24 @@ class Room extends Model
             'is_featured' => 'boolean', 'is_locked' => 'boolean',
             'closed_at' => 'datetime', 'music_playing' => 'boolean', 'courtroom_roles' => 'array',
             'music_position_ms' => 'integer', 'music_revision' => 'integer',
-            'music_changed_at' => 'datetime',
+            'music_changed_at' => 'datetime', 'gift_gold' => 'integer',
+        ];
+    }
+
+    /**
+     * A room levels up with the Gold gifted inside it. Reaching level n takes
+     * 500 x (n - 1)^2 Gold in total: 500, 2,000, 4,500 and so on, up to 100.
+     */
+    public function levelPayload(): array
+    {
+        $gold = (int) $this->gift_gold;
+        $level = min(100, 1 + (int) floor(sqrt($gold / 500)));
+
+        return [
+            'number' => $level,
+            'gold' => $gold,
+            'from' => 500 * ($level - 1) ** 2,
+            'next' => $level === 100 ? null : 500 * $level ** 2,
         ];
     }
 

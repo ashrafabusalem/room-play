@@ -61,11 +61,14 @@ class _PressFeedbackState extends State<PressFeedback> {
 }
 
 class GameArrival extends StatelessWidget {
-  const GameArrival({super.key, required this.child});
+  const GameArrival({super.key, this.play = true, required this.child});
+
+  /// False shows the child in place, for content that is not new.
+  final bool play;
   final Widget child;
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
+    tween: Tween(begin: play ? 0 : 1, end: 1),
     duration: gameMotionDuration(context, 160),
     curve: Curves.easeOutCubic,
     builder: (_, value, child) => Opacity(

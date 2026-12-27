@@ -1356,6 +1356,79 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String roomLevelTitle(int level) {
+    return 'مستوى الغرفة $level';
+  }
+
+  @override
+  String roomLevelProgress(int gold, int level) {
+    return 'متبقٍ $gold ذهب للمستوى $level';
+  }
+
+  @override
+  String get roomLevelMax => 'وصلت هذه الغرفة إلى أعلى مستوى';
+
+  @override
+  String get roomLevelHelp =>
+      'يرتفع مستوى الغرفة عندما يتبادل الموجودون الهدايا فيها.';
+
+  @override
+  String get roomMention => 'إشارة';
+
+  @override
+  String roomCardGiftCount(int count) {
+    return 'الهدايا: $count';
+  }
+
+  @override
+  String get roomSeatReserved => 'محجوز';
+
+  @override
+  String roomSeatReservedFor(String name) {
+    return 'محجوز لـ $name';
+  }
+
+  @override
+  String get roomLeaveSeatKeepBody =>
+      'يمكنك تركه متاحًا للجميع، أو قفله ليبقى محجوزًا لك.';
+
+  @override
+  String get roomLeaveSeatOpen => 'تركه متاحًا';
+
+  @override
+  String get roomLeaveSeatReserve => 'احجزه لي';
+
+  @override
+  String get roomEffectSettings => 'إعدادات التأثيرات';
+
+  @override
+  String get roomEffectGifts => 'تأثير الهدايا';
+
+  @override
+  String get roomEffectEntrances => 'تأثير الدخول';
+
+  @override
+  String get roomEffectBanners => 'لافتات الهدايا';
+
+  @override
+  String get roomEffectMusic => 'صوت موسيقى الغرفة';
+
+  @override
+  String get roomEffectSettingsHelp =>
+      'تغيّر هذه الخيارات ما تراه وتسمعه أنت فقط.';
+
+  @override
+  String get roomToolsTitle => 'أدوات الغرفة';
+
+  @override
+  String roomBannerGift(String gift, String recipient) {
+    return 'أرسل $gift إلى $recipient';
+  }
+
+  @override
+  String get roomBannerEffect => 'أشعل أجواء الغرفة';
+
+  @override
   String get roomControlGame => 'لعبة';
 
   @override
@@ -1805,6 +1878,33 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get privacyUnblockBody =>
       'سيتمكن من العثور عليك والتواصل معك مجدداً وفق إعدادات الخصوصية.';
+
+  @override
+  String get profileActionFailed => 'تعذّر تنفيذ ذلك. حاول مرة أخرى.';
+
+  @override
+  String get profileMessagesClosed => 'هذا المستخدم لا يستقبل رسائلك.';
+
+  @override
+  String profileBlockTitle(String name) {
+    return 'حظر $name؟';
+  }
+
+  @override
+  String get profileBlockBody =>
+      'سيُزال كل منكما من أصدقاء الآخر ومتابعيه وعلاقاته، ولن يتمكن من التواصل معك.';
+
+  @override
+  String get profileShowMore => 'عرض المزيد';
+
+  @override
+  String socialRemoveFriendTitle(String name) {
+    return 'إزالة $name من الأصدقاء؟';
+  }
+
+  @override
+  String get socialRemoveFriendBody =>
+      'لتصبحا صديقين من جديد، ستحتاج إلى إرسال طلب جديد.';
 
   @override
   String get profileReport => 'الإبلاغ عن المستخدم';

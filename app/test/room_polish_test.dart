@@ -238,7 +238,7 @@ void main() {
       await t.pump(const Duration(seconds: 2));
       await t.pumpAndSettle();
       final l = AppLocalizations.of(t.element(find.byType(RoomScreen)));
-      expect(find.text(l.roomMicrophoneLocked), findsOneWidget);
+      expect(find.byTooltip(l.roomMicrophoneLocked), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('room-mic-toggle')));
       await t.pumpAndSettle();
       expect(find.text(l.roomMicrophoneLockedBody), findsOneWidget);
@@ -249,16 +249,23 @@ void main() {
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     });
-    testWidgets('light room keeps readable seats chat and keyboard $language', (
+    testWidgets('room stays dark in light mode, sheets included $language', (
       t,
     ) async {
       await openPolishedRoom(t, language, mode: ThemeMode.light);
       final context = t.element(find.byKey(const ValueKey('room-chat-panel')));
-      expect(Theme.of(context).brightness, Brightness.light);
+      expect(Theme.of(context).brightness, Brightness.dark);
       expect(
         AppPalette.of(context).textPrimary.computeLuminance(),
-        lessThan(.05),
+        greaterThan(.7),
       );
+      final l = AppLocalizations.of(context);
+      await t.tap(find.byTooltip(l.roomControlMore).first);
+      await t.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      expect(Theme.of(t.element(sheet)).brightness, Brightness.dark);
+      Navigator.of(t.element(sheet)).pop();
+      await t.pumpAndSettle();
       await t.enterText(
         find.byKey(const ValueKey('room-chat-composer')),
         'Keep my draft',

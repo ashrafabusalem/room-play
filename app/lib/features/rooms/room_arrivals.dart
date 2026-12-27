@@ -13,7 +13,11 @@ class RoomArrivals extends StatefulWidget {
     required this.members,
     required this.visible,
     required this.showSelf,
+    this.enabled = true,
   });
+
+  /// Off drops arrivals instead of saving them up for later.
+  final bool enabled;
   final List<AppUser> members;
   final bool visible;
   final bool showSelf;
@@ -75,8 +79,9 @@ class _RoomArrivalsState extends State<RoomArrivals> {
   }
 
   void _advance() {
-    if (_reduced) _waiting.clear();
-    if (_reduced || !_current || !widget.visible) {
+    final off = _reduced || !widget.enabled;
+    if (off) _waiting.clear();
+    if (off || !_current || !widget.visible) {
       _active = null;
       return;
     }

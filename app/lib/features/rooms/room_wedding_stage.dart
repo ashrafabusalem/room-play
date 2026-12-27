@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'room_spectacle.dart';
-
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_palette.dart';
 import '../../data/models.dart';
@@ -10,6 +8,38 @@ import '../../widgets/avatar.dart';
 import 'room_theme.dart';
 import 'room_seat_reaction.dart';
 import 'seat_microphone_badge.dart';
+
+/// Wedding seats are arches, like the gate a couple stands under.
+class WeddingArch extends StatelessWidget {
+  const WeddingArch({super.key, required this.size, this.user, this.child});
+
+  final double size;
+  final AppUser? user;
+  final Widget? child;
+
+  static BorderRadius shape(double size) => BorderRadius.vertical(
+    top: Radius.circular(size / 2),
+    bottom: Radius.circular(size * .16),
+  );
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: AppColors.gold.withValues(alpha: .14),
+      borderRadius: shape(size),
+    ),
+    foregroundDecoration: BoxDecoration(
+      borderRadius: shape(size),
+      border: Border.all(color: AppColors.gold, width: 1.5),
+    ),
+    child: user == null
+        ? child
+        : AvatarCircle(user: user!, size: size, shape: shape(size)),
+  );
+}
 
 class RoomWeddingStage extends StatelessWidget {
   const RoomWeddingStage({
@@ -110,7 +140,7 @@ class RoomWeddingStage extends StatelessWidget {
                             ),
                             const SizedBox(height: 6),
                             SizedBox.square(
-                              dimension: 44,
+                              dimension: 54,
                               child: Stack(
                                 alignment: Alignment.center,
                                 fit: StackFit.expand,
@@ -122,21 +152,27 @@ class RoomWeddingStage extends StatelessWidget {
                                       case final displayed?)
                                     SeatReactionOverlay(
                                       reaction: room.seats[i].reaction,
-                                      child: RoomGlow(
-                                        host: true,
-                                        child: AvatarCircle(
-                                          user: displayed,
-                                          size: 44,
-                                        ),
+                                      child: WeddingArch(
+                                        size: 54,
+                                        user: displayed,
                                       ),
                                     )
                                   else if (room.seats[i].locked)
-                                    const Icon(
-                                      Icons.lock_rounded,
-                                      color: AppColors.gold,
+                                    const WeddingArch(
+                                      size: 54,
+                                      child: Icon(
+                                        Icons.lock_rounded,
+                                        color: AppColors.gold,
+                                      ),
                                     )
                                   else
-                                    const WeddingRings(),
+                                    const WeddingArch(
+                                      size: 54,
+                                      child: SizedBox.square(
+                                        dimension: 32,
+                                        child: WeddingRings(),
+                                      ),
+                                    ),
                                   if (room.seats[i].micLocked ||
                                       room.seats[i].user?.micLocked == true)
                                     const SeatMicrophoneBadge(),

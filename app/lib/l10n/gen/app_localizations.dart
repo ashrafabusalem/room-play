@@ -2521,6 +2521,126 @@ abstract class AppLocalizations {
   /// **'{sender} sent a room effect {emoji}'**
   String roomEffectAnnouncement(String sender, String emoji);
 
+  /// No description provided for @roomLevelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Room level {level}'**
+  String roomLevelTitle(int level);
+
+  /// No description provided for @roomLevelProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{gold} more Gold to level {level}'**
+  String roomLevelProgress(int gold, int level);
+
+  /// No description provided for @roomLevelMax.
+  ///
+  /// In en, this message translates to:
+  /// **'This room is at the highest level'**
+  String get roomLevelMax;
+
+  /// No description provided for @roomLevelHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The room levels up when people send gifts to each other in it.'**
+  String get roomLevelHelp;
+
+  /// No description provided for @roomMention.
+  ///
+  /// In en, this message translates to:
+  /// **'Mention'**
+  String get roomMention;
+
+  /// No description provided for @roomCardGiftCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} gifts'**
+  String roomCardGiftCount(int count);
+
+  /// No description provided for @roomSeatReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved'**
+  String get roomSeatReserved;
+
+  /// No description provided for @roomSeatReservedFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved for {name}'**
+  String roomSeatReservedFor(String name);
+
+  /// No description provided for @roomLeaveSeatKeepBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave it open for anyone, or lock it so it stays reserved for you.'**
+  String get roomLeaveSeatKeepBody;
+
+  /// No description provided for @roomLeaveSeatOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it open'**
+  String get roomLeaveSeatOpen;
+
+  /// No description provided for @roomLeaveSeatReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Reserve for me'**
+  String get roomLeaveSeatReserve;
+
+  /// No description provided for @roomEffectSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect settings'**
+  String get roomEffectSettings;
+
+  /// No description provided for @roomEffectGifts.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift effects'**
+  String get roomEffectGifts;
+
+  /// No description provided for @roomEffectEntrances.
+  ///
+  /// In en, this message translates to:
+  /// **'Entrance effects'**
+  String get roomEffectEntrances;
+
+  /// No description provided for @roomEffectBanners.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift banners'**
+  String get roomEffectBanners;
+
+  /// No description provided for @roomEffectMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Room music sound'**
+  String get roomEffectMusic;
+
+  /// No description provided for @roomEffectSettingsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'These only change what you see and hear.'**
+  String get roomEffectSettingsHelp;
+
+  /// No description provided for @roomToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Room tools'**
+  String get roomToolsTitle;
+
+  /// No description provided for @roomBannerGift.
+  ///
+  /// In en, this message translates to:
+  /// **'sent {gift} to {recipient}'**
+  String roomBannerGift(String gift, String recipient);
+
+  /// No description provided for @roomBannerEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'lit up the room'**
+  String get roomBannerEffect;
+
   /// No description provided for @roomControlGame.
   ///
   /// In en, this message translates to:
@@ -3366,6 +3486,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'They will be able to find and contact you again based on your privacy settings.'**
   String get privacyUnblockBody;
+
+  /// No description provided for @profileActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t do that. Please try again.'**
+  String get profileActionFailed;
+
+  /// No description provided for @profileMessagesClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This user isn\'t accepting your messages.'**
+  String get profileMessagesClosed;
+
+  /// No description provided for @profileBlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}?'**
+  String profileBlockTitle(String name);
+
+  /// No description provided for @profileBlockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll be removed from each other\'s friends, followers and connections, and they won\'t be able to contact you.'**
+  String get profileBlockBody;
+
+  /// No description provided for @profileShowMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get profileShowMore;
+
+  /// No description provided for @socialRemoveFriendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from friends?'**
+  String socialRemoveFriendTitle(String name);
+
+  /// No description provided for @socialRemoveFriendBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To be friends again, you\'ll need to send a new request.'**
+  String get socialRemoveFriendBody;
 
   /// No description provided for @profileReport.
   ///
