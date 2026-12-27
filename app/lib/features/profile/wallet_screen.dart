@@ -16,6 +16,7 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> {
   CoinWalletData? _wallet;
   bool _started = false;
+  bool _failed = false;
 
   @override
   void didChangeDependencies() {
@@ -27,6 +28,7 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Future<void> _load() async {
+    if (_failed) setState(() => _failed = false);
     try {
       final wallet = await WalletRepository(AuthScope.of(context).api).wallet();
       if (mounted) {
@@ -36,7 +38,16 @@ class _WalletScreenState extends State<WalletScreen> {
         );
       }
       if (mounted) setState(() => _wallet = wallet);
-    } catch (_) {}
+    } catch (_) {
+      if (!mounted) return;
+      if (_wallet == null) {
+        setState(() => _failed = true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).errorNetwork)),
+        );
+      }
+    }
   }
 
   @override
@@ -46,7 +57,20 @@ class _WalletScreenState extends State<WalletScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.walletTitle)),
       body: wallet == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: _failed
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l10n.errorNetwork, textAlign: TextAlign.center),
+                        TextButton(
+                          onPressed: _load,
+                          child: Text(l10n.engagementRetry),
+                        ),
+                      ],
+                    )
+                  : const CircularProgressIndicator(),
+            )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
@@ -70,13 +94,12 @@ class _WalletScreenState extends State<WalletScreen> {
                         const SizedBox(height: 8),
                         Text(
                           _number(wallet.balance),
-                          style: Theme.of(context).textTheme.displaySmall,
+                          style: Theme.of(context).textTheme.displaySmall
+                              ?.copyWith(color: Colors.white),
                         ),
                         Text(
                           l10n.profileCoinBalance,
-                          style: TextStyle(
-                            color: AppPalette.of(context).textSecondary,
-                          ),
+                          style: const TextStyle(color: Colors.white70),
                         ),
                       ],
                     ),

@@ -45,13 +45,10 @@ void main() {
       expect(tester.getSize(panel).height, closeTo(initial, 1));
       final waiting = find.byKey(const ValueKey('room-waiting-u_leo'));
       expect(waiting, findsOneWidget);
+      // The audience shares the row at the top of the chat, under the seats.
       expect(
-        tester.getBottomLeft(waiting).dy,
-        lessThan(tester.getTopLeft(panel).dy),
-      );
-      expect(
-        tester.getTopLeft(panel).dy,
-        greaterThan(tester.getBottomLeft(waiting).dy),
+        tester.getTopLeft(waiting).dy - tester.getTopLeft(panel).dy,
+        inInclusiveRange(0, 30),
       );
 
       final initialWaitingTop = tester.getTopLeft(waiting).dy;
@@ -68,8 +65,8 @@ void main() {
         lessThan(initialSeatTop - 50),
       );
       expect(
-        tester.getBottomLeft(waiting).dy,
-        lessThanOrEqualTo(tester.getTopLeft(panel).dy),
+        tester.getTopLeft(waiting).dy - tester.getTopLeft(panel).dy,
+        inInclusiveRange(0, 30),
       );
       await tester.tap(toggle);
       await tester.pumpAndSettle();
@@ -167,8 +164,8 @@ void main() {
           lessThanOrEqualTo(tester.getTopLeft(waiting).dy),
         );
         expect(
-          tester.getBottomLeft(waiting).dy,
-          lessThanOrEqualTo(tester.getTopLeft(chat).dy),
+          tester.getTopLeft(waiting).dy - tester.getTopLeft(chat).dy,
+          inInclusiveRange(0, 30),
         );
         expect(tester.takeException(), isNull);
       },
@@ -216,16 +213,16 @@ void main() {
       final strip = tester.getRect(
         find.byKey(const ValueKey('room-waiting-strip')),
       );
-      expect(strip.width, greaterThan(300));
-      final first = tester.getRect(
-        find.byKey(const ValueKey('room-waiting-u_leo')),
+      final count = tester.getRect(
+        find.byKey(const ValueKey('room-audience-count')),
       );
+      expect((strip.center.dy - count.center.dy).abs(), lessThanOrEqualTo(2));
       if (language == 'en') {
-        expect(first.left - strip.left, lessThanOrEqualTo(2));
+        expect(strip.right, lessThan(count.left));
         expect(waiting[0].dx, lessThan(waiting[1].dx));
         expect(waiting[1].dx, lessThan(waiting[2].dx));
       } else {
-        expect(strip.right - first.right, lessThanOrEqualTo(2));
+        expect(strip.left, greaterThan(count.right));
         expect(waiting[0].dx, greaterThan(waiting[1].dx));
         expect(waiting[1].dx, greaterThan(waiting[2].dx));
       }
@@ -288,12 +285,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.text(
-          AppLocalizations.of(tester.element(find.byType(RoomScreen)))
-              .roomCelebrationsTitle,
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('room-tools-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('room-effects-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.auto_awesome));
       await tester.pumpAndSettle();
@@ -321,12 +315,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.text(
-          AppLocalizations.of(tester.element(find.byType(RoomScreen)))
-              .roomCelebrationsTitle,
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('room-tools-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('room-effects-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.auto_awesome));
       await tester.pumpAndSettle();

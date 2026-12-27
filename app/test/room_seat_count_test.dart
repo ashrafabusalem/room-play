@@ -274,8 +274,8 @@ void main() {
         final waiting = find.byKey(const ValueKey('room-waiting-strip'));
         final chat = find.byKey(const ValueKey('room-chat-panel'));
         expect(
-          t.getTopLeft(chat).dy - t.getBottomLeft(waiting).dy,
-          inInclusiveRange(0, 8),
+          t.getTopLeft(waiting).dy - t.getTopLeft(chat).dy,
+          inInclusiveRange(0, 30),
         );
         final yPositions = <double>{
           for (var i = 1; i <= count; i++)

@@ -12,7 +12,7 @@ class RoomResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $this->loadMissing(['host.wallet', 'members.user.wallet', 'seats.user.wallet']);
+        $this->loadMissing(['host.wallet', 'members.user.wallet', 'seats.user.wallet', 'seats.reservedFor']);
         $activeMembers = $this->members->filter(fn ($member) =>
             $member->last_seen_at === null || $member->last_seen_at->gte(now()->subSeconds(90)));
         $courtroom = null;
@@ -34,6 +34,7 @@ class RoomResource extends JsonResource
             'language' => $this->language,
             'tag' => $this->tag,
             'room_type' => $this->room_type ?? 'normal',
+            'level' => $this->levelPayload(),
             'courtroom' => $courtroom,
             'wedding' => $this->room_type === 'wedding' ? [
                 'groom' => $this->weddingGroom ? $this->user($this->weddingGroom, 'member') : null,
@@ -84,6 +85,7 @@ class RoomResource extends JsonResource
             'seats' => $this->seats->map(fn ($seat) => [
                 'position' => $seat->position,
                 'is_locked' => $seat->is_locked,
+                'reserved_for' => $seat->reservedFor ? ['id' => $seat->reservedFor->public_id, 'name' => $seat->reservedFor->name] : null,
                 'mic_muted' => $seat->mic_muted,
                 'mic_locked' => (bool) $seat->mic_locked,
                 'reaction' => $seat->user && (($reaction = \Illuminate\Support\Facades\Cache::get('seat-reaction:'.$this->id.':'.$seat->position))['user_id'] ?? null) === $seat->user->public_id ? $reaction : null,

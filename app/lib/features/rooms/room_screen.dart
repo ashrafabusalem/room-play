@@ -56,7 +56,12 @@ import 'room_theme.dart';
 import 'room_wedding_stage.dart';
 import 'room_courtroom_stage.dart';
 import 'room_courtroom_roles_sheet.dart';
+import 'room_bottom_bar.dart';
 import 'room_chat_filters.dart';
+import 'room_effect_settings.dart';
+import 'room_gift_banner.dart';
+import 'room_level.dart';
+import 'room_member_card.dart';
 import 'room_reward_burst.dart';
 import 'room_arrivals.dart';
 import 'room_effects_grid.dart';
@@ -64,13 +69,12 @@ import 'room_seat_reaction.dart';
 import 'seat_microphone_badge.dart';
 import 'room_challenge_bar.dart';
 import '../../widgets/game_motion.dart';
-import '../../widgets/arcade_frame.dart';
 
 /// The voice room: configurable seats, live chat, and the control bar.
 ///
 /// Everything here is local state over mock data. The pieces that will need a
 /// backend are marked with `// SERVER:` so they are easy to find later.
-class RoomScreen extends StatefulWidget {
+class RoomScreen extends StatelessWidget {
   const RoomScreen({
     super.key,
     required this.room,
@@ -80,11 +84,36 @@ class RoomScreen extends StatefulWidget {
   final Room room;
   final bool resumeMinimized;
 
+  // Room backgrounds are dark artwork, so the room and everything it opens on
+  // top of itself stay dark even when the rest of the app is light. The theme
+  // sits above the state so its sheets and dialogs inherit it too.
   @override
-  State<RoomScreen> createState() => _RoomScreenState();
+  Widget build(BuildContext context) => Theme(
+    data: AppTheme.dark,
+    child: AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: AppColors.bg,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: _RoomView(room: room, resumeMinimized: resumeMinimized),
+    ),
+  );
 }
 
-class _RoomScreenState extends State<RoomScreen>
+typedef _Celebration = ({LiveGift? gift, ChatMessage? effect, int chain});
+
+class _RoomView extends StatefulWidget {
+  const _RoomView({required this.room, required this.resumeMinimized});
+
+  final Room room;
+  final bool resumeMinimized;
+
+  @override
+  State<_RoomView> createState() => _RoomViewState();
+}
+
+class _RoomViewState extends State<_RoomView>
     with RouteAware, WidgetsBindingObserver {
   static const _repo = MockRepository();
 
@@ -145,6 +174,7 @@ class _RoomScreenState extends State<RoomScreen>
   int _chain = 1;
   ChatMessage? _liveEffect;
   Timer? _giftTimer;
+  final _celebrations = <_Celebration>[];
   RoomRewardStatus? _reward;
   Timer? _rewardTimer;
   int _rewardBurstAmount = 0;
@@ -360,6 +390,9 @@ class _RoomScreenState extends State<RoomScreen>
           );
         },
         onMessage: (message) {
+          // Someone reading older messages stays where they are.
+          final following =
+              !_scrollController.hasClients || _scrollController.offset < 80;
           if (mounted &&
               (int.tryParse(message.id) ?? 0) >
                   (_rooms?.chatAfterId[_room.id] ?? -1) &&
@@ -369,7 +402,7 @@ class _RoomScreenState extends State<RoomScreen>
             if (message.isEffect) _showEffect(message);
             if (message.isGift) _receiveGift(message);
           }
-          _scrollToNewest();
+          if (following) _scrollToNewest();
         },
       );
       if (_isHost) {
@@ -1143,89 +1176,26 @@ class _RoomScreenState extends State<RoomScreen>
           onError: (Object _, StackTrace _) => null,
         );
     final isPresent = _room.members.any((member) => member.id == user.id);
+    final manages =
+        _rooms != null &&
+        isPresent &&
+        (_isHost || _isModerator) &&
+        !user.isHost;
     final action = await showModalBottomSheet<String>(
       context: context,
       requestFocus: false,
-      showDragHandle: true,
-      backgroundColor: AppPalette.of(context).bgElevated,
-      builder: (sheetContext) {
-        void choose(String action) => Navigator.pop(sheetContext, action);
-        return SafeArea(
-          child: ListView(
-            key: const ValueKey('room-member-actions'),
-            shrinkWrap: true,
-            children: [
-              ListTile(
-                leading: AvatarCircle(user: user, size: 42),
-                title: Text(
-                  user.name,
-                  textDirection: directionOf(user.name),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (social != null)
-                FutureBuilder<SocialProfile?>(
-                  future: profile,
-                  builder: (context, snapshot) {
-                    final person = snapshot.data;
-                    if (person == null ||
-                        person.isBlocked ||
-                        person.blockedBy) {
-                      return const SizedBox.shrink();
-                    }
-                    final friendship = person.friendshipStatus;
-                    final label = switch (friendship) {
-                      'accepted' => l.socialAlreadyFriends,
-                      'pending' =>
-                        person.friendRequestDirection == 'received'
-                            ? l.socialRequestReceived
-                            : l.socialRequestPending,
-                      _ => l.socialAddFriend,
-                    };
-                    return ListTile(
-                      key: const ValueKey('room-member-add-friend'),
-                      leading: const Icon(Icons.person_add_alt_1_rounded),
-                      title: Text(label),
-                      onTap:
-                          snapshot.connectionState == ConnectionState.done &&
-                              friendship != 'accepted' &&
-                              friendship != 'pending'
-                          ? () => choose('friend')
-                          : null,
-                    );
-                  },
-                ),
-              if (isPresent)
-                ListTile(
-                  key: const ValueKey('room-member-gift'),
-                  leading: const Icon(Icons.card_giftcard_rounded),
-                  title: Text(l.giftSendTitle),
-                  onTap: () => choose('gift'),
-                ),
-              ListTile(
-                key: const ValueKey('room-member-profile'),
-                leading: const Icon(Icons.person_outline_rounded),
-                title: Text(l.roomViewProfile),
-                onTap: () => choose('profile'),
-              ),
-              if (_rooms != null &&
-                  isPresent &&
-                  (_isHost || _isModerator) &&
-                  !user.isHost)
-                ListTile(
-                  key: const ValueKey('room-member-remove'),
-                  leading: const Icon(
-                    Icons.person_remove_rounded,
-                    color: AppColors.danger,
-                  ),
-                  title: Text(l.roomRemoveMember),
-                  onTap: () => choose('remove'),
-                ),
-            ],
-          ),
-        );
-      },
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (_) => RoomMemberCard(
+        user: user,
+        profile: profile,
+        canGift: isPresent,
+        canManage: manages,
+        canSetRole: manages && _isHost,
+        canInviteToSeat:
+            manages && !_room.seats.any((seat) => seat.user?.id == user.id),
+      ),
     );
     if (!mounted) return;
     switch (action) {
@@ -1252,6 +1222,16 @@ class _RoomScreenState extends State<RoomScreen>
         await _showMemberProfile(user);
       case 'remove':
         if (_isHost || _isModerator) await _removeRoomMember(user);
+      case 'mention':
+        final draft = _chatController.text.trimRight();
+        _chatController.text =
+            '${draft.isEmpty ? '' : '$draft '}@${user.name} ';
+        _chatController.selection = TextSelection.collapsed(
+          offset: _chatController.text.length,
+        );
+        _chatFocusNode.requestFocus();
+      case 'invite-speaker' || 'moderator' || 'group-member':
+        await _runMemberAction(user, action!);
     }
   }
 
@@ -1291,6 +1271,27 @@ class _RoomScreenState extends State<RoomScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).roomIdCopied)),
       );
+    }
+  }
+
+  Future<void> _openTools() async {
+    _dismissChatFocus();
+    final tool = await showModalBottomSheet<String>(
+      context: context,
+      builder: (_) => const RoomToolsSheet(),
+    );
+    if (!mounted) return;
+    switch (tool) {
+      case 'game':
+        await _openGames();
+      case 'music':
+        await _openMusic();
+      case 'effects':
+        await _openGifts();
+      case 'effect-settings':
+        await showRoomEffectSettings(context);
+      case 'more':
+        await _moreMenu();
     }
   }
 
@@ -1572,20 +1573,13 @@ class _RoomScreenState extends State<RoomScreen>
       final messages = await _rooms!.messages(_room.id);
       if (mounted) {
         final knownIds = _messages.map((message) => message.id).toSet();
-        final newestEffect = messages
-            .where(
-              (message) => message.isEffect && !knownIds.contains(message.id),
-            )
-            .lastOrNull;
-        final freshGifts = messages
-            .where(
-              (message) => message.isGift && !knownIds.contains(message.id),
-            )
+        final fresh = messages
+            .where((message) => !knownIds.contains(message.id))
             .toList();
         setState(() => _messages = mergeChatMessages(messages, _messages));
-        if (newestEffect != null) _showEffect(newestEffect);
-        for (final gift in freshGifts) {
-          _receiveGift(gift);
+        for (final message in fresh) {
+          if (message.isEffect) _showEffect(message);
+          if (message.isGift) _receiveGift(message);
         }
       }
     } catch (_) {
@@ -1594,6 +1588,10 @@ class _RoomScreenState extends State<RoomScreen>
     }
   }
 
+  bool _isReservedForMe(Seat seat) =>
+      seat.reservedForId != null &&
+      seat.reservedForId == AuthScope.maybeOf(context)?.publicId;
+
   Future<void> _takeSeat(Seat seat) async {
     if (_rooms == null || _seatRequestInFlight || _leaving) {
       return;
@@ -1601,7 +1599,8 @@ class _RoomScreenState extends State<RoomScreen>
     final joined = await _joined.future;
     if (!mounted ||
         !joined ||
-        !(seat.isOpen || (_isHost && seat.user == null)) ||
+        !(seat.isOpen ||
+            (seat.user == null && (_isHost || _isReservedForMe(seat)))) ||
         _seatRequestInFlight ||
         _leaving) {
       return;
@@ -1655,7 +1654,7 @@ class _RoomScreenState extends State<RoomScreen>
     }
   }
 
-  Future<void> _leaveSeat() async {
+  Future<void> _leaveSeat({bool reserve = false}) async {
     if (_seatRequestInFlight || _leaving) return;
     final occupied = _room.seats.any((seat) => seat.user?.isMe == true);
     if (!occupied) return;
@@ -1679,7 +1678,7 @@ class _RoomScreenState extends State<RoomScreen>
       return;
     }
     try {
-      final room = await _rooms!.leaveSeat(_room.id);
+      final room = await _rooms!.leaveSeat(_room.id, reserve: reserve);
       if (mounted) setState(() => _room = room);
     } catch (_) {
       if (mounted) {
@@ -1698,26 +1697,40 @@ class _RoomScreenState extends State<RoomScreen>
     _dismissChatFocus();
     _seatLeaveDialogOpen = true;
     final l = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
+    final canReserve = _isHost || _isModerator;
+    // null stays seated; otherwise whether the seat is kept for this person.
+    final reserve = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         key: const ValueKey('room-leave-seat-confirm'),
         title: Text(l.roomLeaveSeatConfirmTitle),
-        content: Text(l.roomLeaveSeatConfirmBody),
+        content: Text(
+          canReserve
+              ? '${l.roomLeaveSeatConfirmBody}\n\n${l.roomLeaveSeatKeepBody}'
+              : l.roomLeaveSeatConfirmBody,
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.pop(dialogContext),
             child: Text(l.commonCancel),
           ),
+          if (canReserve)
+            OutlinedButton.icon(
+              key: const ValueKey('room-leave-seat-reserve'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              icon: const Icon(Icons.lock_rounded, size: 18),
+              label: Text(l.roomLeaveSeatReserve),
+            ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l.roomLeaveSeat),
+            key: const ValueKey('room-leave-seat-open'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(canReserve ? l.roomLeaveSeatOpen : l.roomLeaveSeat),
           ),
         ],
       ),
     );
     _seatLeaveDialogOpen = false;
-    if (confirmed == true && mounted) await _leaveSeat();
+    if (reserve != null && mounted) await _leaveSeat(reserve: reserve);
   }
 
   Future<void> _seatAction(Seat seat, {bool manage = false}) async {
@@ -1758,7 +1771,9 @@ class _RoomScreenState extends State<RoomScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (seat.user == null && !reserved && (!seat.locked || isHost))
+            if (seat.user == null &&
+                !reserved &&
+                (!seat.locked || isHost || _isReservedForMe(seat)))
               ListTile(
                 leading: const Icon(Icons.event_seat_rounded),
                 title: Text(l.roomTakeSeat),
@@ -1973,6 +1988,12 @@ class _RoomScreenState extends State<RoomScreen>
       await _removeRoomMember(user);
       return;
     }
+    await _runMemberAction(user, action);
+  }
+
+  Future<void> _runMemberAction(AppUser user, String action) async {
+    if (_rooms == null) return;
+    final l = AppLocalizations.of(context);
     try {
       if (action == 'invite-speaker') {
         await _rooms!.inviteSpeaker(_room.id, user.id);
@@ -2732,42 +2753,67 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   void _showGift(LiveGift gift, {int chain = 1}) {
-    _giftTimer?.cancel();
-    if (mounted) {
-      setState(() {
-        _liveEffect = null;
-        _liveGift = gift;
-        _chain = chain;
-      });
-    }
+    if (!mounted) return;
     final challenge = _challengeKey.currentState;
     if (challenge != null) unawaited(challenge.load());
+    final playing = _liveGift;
+    if (chain > 1 && playing != null && _sameGift(playing, gift)) {
+      // A combo raises the count on the animation that is already running.
+      setState(() => _chain = chain);
+      return;
+    }
+    if (chain > 1) {
+      final waiting = _celebrations.indexWhere(
+        (next) => next.gift != null && _sameGift(next.gift!, gift),
+      );
+      if (waiting >= 0) {
+        _celebrations[waiting] = (gift: gift, effect: null, chain: chain);
+        return;
+      }
+    }
+    _celebrate((gift: gift, effect: null, chain: chain));
+  }
+
+  bool _sameGift(LiveGift a, LiveGift b) =>
+      (a.sender?.id ?? a.senderName) == (b.sender?.id ?? b.senderName) &&
+      a.recipientName == b.recipientName &&
+      a.nameEn == b.nameEn &&
+      a.emoji == b.emoji;
+
+  void _showEffect(ChatMessage message) =>
+      _celebrate((gift: null, effect: message, chain: 1));
+
+  /// One at a time and each in full: a second gift never cuts off the first, so
+  /// everyone in the room sees the same animations.
+  void _celebrate(_Celebration next) {
+    final settings = RoomEffectSettings.instance;
+    if (!mounted || (!settings.gifts && !settings.banners)) return;
+    if (_giftTimer?.isActive ?? false) {
+      if (_celebrations.length >= 20) _celebrations.removeAt(0);
+      _celebrations.add(next);
+      return;
+    }
+    setState(() {
+      _liveGift = next.gift;
+      _liveEffect = next.effect;
+      _chain = next.chain;
+    });
     _giftTimer = Timer(
-      gift.animation == 'dragon'
+      next.gift?.animation == 'dragon'
           ? RoomDragonEffect.duration
           : const Duration(seconds: 4),
       () {
-        if (mounted) {
-          setState(() {
-            _liveGift = null;
-            _liveEffect = null;
-          });
+        if (!mounted) return;
+        if (_celebrations.isNotEmpty) {
+          _celebrate(_celebrations.removeAt(0));
+          return;
         }
+        setState(() {
+          _liveGift = null;
+          _liveEffect = null;
+        });
       },
     );
-  }
-
-  void _showEffect(ChatMessage message) {
-    _giftTimer?.cancel();
-    if (mounted) {
-      setState(() {
-        _liveGift = null;
-        _liveEffect = message;
-      });
-    }
-    _giftTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _liveEffect = null);
-    });
   }
 
   Future<void> _openSeatReaction() async {
@@ -3302,10 +3348,10 @@ class _RoomScreenState extends State<RoomScreen>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final room = _room;
-    return _buildRoom(context, room);
-  }
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: RoomEffectSettings.instance,
+    builder: (context, _) => _buildRoom(context, _room),
+  );
 
   Widget _buildRoom(BuildContext context, Room room) {
     final keyboardOpen =
@@ -3351,14 +3397,8 @@ class _RoomScreenState extends State<RoomScreen>
                             0.0,
                             double.infinity,
                           );
-                      final minChatHeight = usableHeight.clamp(0.0, 156.0);
-                      // The seat grid and waiting strip share the stage above
-                      // chat. Keep space for them even when chat is expanded.
-                      final hasAudience = room.members.any(
-                        (member) => !room.seats.any(
-                          (seat) => seat.user?.id == member.id,
-                        ),
-                      );
+                      final minChatHeight = usableHeight.clamp(0.0, 116.0);
+                      // Keep space for the seats even when chat is expanded.
                       final stageFloor =
                           roomSeatRows(room.seats.length, type: room.roomType) *
                               (room.roomType == 'normal' ? 78.0 : 60.0) +
@@ -3368,13 +3408,13 @@ class _RoomScreenState extends State<RoomScreen>
                                     room.roomType == 'courtroom'
                               ? 72
                               : 0) +
-                          (hasAudience ? 42.0 : 12.0);
+                          12.0;
                       final maxChatHeight = (usableHeight - stageFloor).clamp(
                         minChatHeight,
                         usableHeight,
                       );
                       final chatHeight = keyboardOpen
-                          ? constraints.maxHeight
+                          ? usableHeight
                           : _chatExpanded
                           ? maxChatHeight
                           : (usableHeight -
@@ -3455,13 +3495,18 @@ class _RoomScreenState extends State<RoomScreen>
                                             onLike: () =>
                                                 unawaited(_toggleFavorite()),
                                             onInvite: _inviteFriends,
-                                            onMessages: _showMessages,
                                             onInfo: _showGroupInfo,
                                             onCopyId: _copyRoomId,
                                             onLeave: _showExitChoices,
                                           ),
                                           const SizedBox(height: 6),
-                                          _RoomMetaPills(room: room),
+                                          _RoomMetaPills(
+                                            room: room,
+                                            onLevel: () => showRoomLevelSheet(
+                                              context,
+                                              room.level!,
+                                            ),
+                                          ),
                                           const SizedBox(height: 10),
                                           if (room.roomType == 'cinema')
                                             RoomCinemaScreen(
@@ -3559,16 +3604,6 @@ class _RoomScreenState extends State<RoomScreen>
                                               onUserTap: _showMemberActions,
                                             ),
                                           const SizedBox(height: 8),
-                                          _WaitingParticipants(
-                                            room: room,
-                                            onProfile: _showMemberActions,
-                                            onManage:
-                                                _isHost ||
-                                                    _isModerator ||
-                                                    _isSeatedJudge
-                                                ? _waitingAction
-                                                : null,
-                                          ),
                                           Padding(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 12,
@@ -3591,12 +3626,36 @@ class _RoomScreenState extends State<RoomScreen>
                                   child: _ChatPanel(
                                     messages: _messages,
                                     participants: room.members,
-                                    controller: _chatController,
-                                    focusNode: _chatFocusNode,
+                                    // Like the strip beside it: people here
+                                    // who are not on a seat.
+                                    audienceCount: room.members
+                                        .where(
+                                          (member) => !room.seats.any(
+                                            (seat) =>
+                                                seat.user?.id == member.id,
+                                          ),
+                                        )
+                                        .length,
                                     scrollController: _scrollController,
-                                    onSend: () => unawaited(_send()),
-                                    onGift: _openGifts,
+                                    onDismissKeyboard: _dismissChatFocus,
                                     onProfile: _showMemberActions,
+                                    onMembers: _showGroupInfo,
+                                    audience: _WaitingParticipants(
+                                      room: room,
+                                      onProfile: _showMemberActions,
+                                      onManage:
+                                          _isHost ||
+                                              _isModerator ||
+                                              _isSeatedJudge
+                                          ? _waitingAction
+                                          : null,
+                                    ),
+                                    reward: keyboardOpen
+                                        ? null
+                                        : _TreasureChest(
+                                            status: _reward,
+                                            onTap: _claimReward,
+                                          ),
                                     expanded: _chatExpanded,
                                     onToggleExpand: keyboardOpen
                                         ? null
@@ -3616,27 +3675,29 @@ class _RoomScreenState extends State<RoomScreen>
                                     music: room.music!,
                                     visible: false,
                                     audioEnabled:
+                                        RoomEffectSettings.instance.music &&
                                         !roomBubbleRouteObserver.isGameVisible,
                                   ),
-                                Offstage(
-                                  offstage: keyboardOpen,
-                                  child: KeyedSubtree(
-                                    key: _controlBarKey,
-                                    child: _ControlBar(
-                                      micOn: _micOn,
-                                      micLocked: room.members.any(
-                                        (member) =>
-                                            member.isMe && member.micLocked,
-                                      ),
-                                      onToggleMic: _toggleMic,
-                                      reward: _reward,
-                                      onReward: _claimReward,
-                                      onGame: _openGames,
-                                      onMusic: _openMusic,
-                                      onEffects: () => unawaited(_openGifts()),
-                                      onReaction: _openSeatReaction,
-                                      onMore: _moreMenu,
+                                KeyedSubtree(
+                                  key: _controlBarKey,
+                                  child: RoomBottomBar(
+                                    seated: room.seats.any(
+                                      (seat) => seat.user?.isMe == true,
                                     ),
+                                    typing: keyboardOpen,
+                                    controller: _chatController,
+                                    focusNode: _chatFocusNode,
+                                    onSend: () => unawaited(_send()),
+                                    micOn: _micOn,
+                                    micLocked: room.members.any(
+                                      (member) =>
+                                          member.isMe && member.micLocked,
+                                    ),
+                                    onToggleMic: _toggleMic,
+                                    onReaction: _openSeatReaction,
+                                    onMessages: _showMessages,
+                                    onGift: () => unawaited(_openGifts()),
+                                    onTools: _openTools,
                                   ),
                                 ),
                               ],
@@ -3729,10 +3790,11 @@ class _RoomScreenState extends State<RoomScreen>
                               key: const ValueKey('room-arrivals'),
                               left: 8,
                               right: 8,
-                              top: 38,
+                              top: 50,
                               child: RoomArrivals(
                                 members: room.members,
                                 showSelf: _showMyEntrance,
+                                enabled: RoomEffectSettings.instance.entrances,
                                 visible:
                                     _entered &&
                                     !_leaving &&
@@ -3843,7 +3905,6 @@ class _RoomHeader extends StatelessWidget {
     required this.onMore,
     required this.onLike,
     required this.onInvite,
-    required this.onMessages,
     required this.onInfo,
     required this.onCopyId,
     required this.onLeave,
@@ -3855,125 +3916,151 @@ class _RoomHeader extends StatelessWidget {
   final VoidCallback onMore;
   final VoidCallback onLike;
   final VoidCallback onInvite;
-  final VoidCallback onMessages;
   final VoidCallback onInfo;
   final VoidCallback onCopyId;
   final VoidCallback onLeave;
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final idLabel = l.roomIdLabel(room.numericId);
+    final glass = Colors.black.withValues(alpha: .28);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSizes.gutter,
-        8,
-        AppSizes.gutter,
-        0,
-      ),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),
       child: Row(
         children: [
           CircleIconButton(
             icon: Icons.keyboard_arrow_down_rounded,
-            background: (AppPalette.of(context).light
-                ? AppPalette.of(context).surface.withValues(alpha: .85)
-                : Colors.white.withValues(alpha: 0.10)),
+            background: glass,
+            size: 36,
+            iconSize: 22,
             onTap: onLeave,
           ),
+          const SizedBox(width: 6),
           Expanded(
-            child: InkWell(
-              onTap: onInfo,
-              child: Column(
-                children: [
-                  Text(
-                    room.name,
-                    textDirection: directionOf(room.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: kFontFamily,
-                      fontFamilyFallback: kFontFallback,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: AppPalette.of(context).textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  InkWell(
-                    key: const ValueKey('room-id-copy'),
-                    onTap: onCopyId,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              AppLocalizations.of(context)
-                                  .roomIdLabel(room.numericId),
-                              textDirection: directionOf(
-                                AppLocalizations.of(context)
-                                    .roomIdLabel(room.numericId),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Material(
+                color: glass,
+                borderRadius: BorderRadius.circular(12),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onInfo,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox.square(
+                        dimension: 40,
+                        child: room.imageUrl == null
+                            ? const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      AppColors.primary,
+                                      AppColors.levelPink,
+                                    ],
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.graphic_eq_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              )
+                            : BlurredNetworkImage(
+                                url: room.imageUrl!,
+                                fit: BoxFit.cover,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: AppPalette.of(context).textSecondary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.copy_rounded,
-                            size: 11,
-                            color: AppPalette.of(context).textSecondary,
-                          ),
-                        ],
                       ),
-                    ),
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 8,
+                            end: 10,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                room.name,
+                                textDirection: directionOf(room.name),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: kFontFamily,
+                                  fontFamilyFallback: kFontFallback,
+                                  fontSize: 13,
+                                  height: 1.3,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              InkWell(
+                                key: const ValueKey('room-id-copy'),
+                                onTap: onCopyId,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        idLabel,
+                                        textDirection: directionOf(idLabel),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          height: 1.4,
+                                          color: Colors.white70,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(
+                                      Icons.copy_rounded,
+                                      size: 11,
+                                      color: Colors.white70,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
+          const SizedBox(width: 6),
           if (canLike)
             RoomLikeButton(
               liked: liked,
               onPressed: onLike,
-              size: 36,
-              backgroundColor: AppPalette.of(context).light
-                  ? AppPalette.of(context).surface.withValues(alpha: .85)
-                  : Colors.white.withValues(alpha: .10),
+              size: 34,
+              backgroundColor: glass,
             ),
           const SizedBox(width: 6),
           Tooltip(
-            message: AppLocalizations.of(context).roomControlMore,
+            message: l.roomInviteTitle,
+            child: CircleIconButton(
+              icon: Icons.person_add_alt_1_rounded,
+              background: glass,
+              size: 34,
+              onTap: onInvite,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Tooltip(
+            message: l.roomControlMore,
             child: CircleIconButton(
               icon: Icons.more_horiz_rounded,
-              size: 36,
+              background: glass,
+              size: 34,
               onTap: onMore,
             ),
-          ),
-          const SizedBox(width: 6),
-          Tooltip(
-            message: AppLocalizations.of(context).messagesTitle,
-            child: CircleIconButton(
-              icon: Icons.chat_bubble_outline_rounded,
-              background: (AppPalette.of(context).light
-                  ? AppPalette.of(context).surface.withValues(alpha: .85)
-                  : Colors.white.withValues(alpha: 0.10)),
-              size: 36,
-              onTap: onMessages,
-            ),
-          ),
-          const SizedBox(width: 6),
-          CircleIconButton(
-            icon: Icons.person_add_alt_1_rounded,
-            background: Colors.white.withValues(alpha: 0.10),
-            size: 36,
-            onTap: onInvite,
           ),
         ],
       ),
@@ -4042,16 +4129,16 @@ class _GiftCelebrationState extends State<_GiftCelebration>
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final settings = RoomEffectSettings.instance;
     final gift = widget.gift;
     final effect = widget.effect;
     final dragon = gift?.animation == 'dragon';
     final animal = AnimalGift.parse(gift?.animation);
     final emoji = effect?.effectEmoji ?? gift?.emoji ?? '✨';
-    final label = effect != null
-        ? l.roomEffectAnnouncement(effect.sender?.name ?? '', emoji)
-        : l.giftLive(
-            gift!.senderName,
-            gift.name(Localizations.localeOf(context).languageCode),
+    final detail = effect != null
+        ? '${l.roomBannerEffect} $emoji'
+        : l.roomBannerGift(
+            gift!.name(Localizations.localeOf(context).languageCode),
             gift.recipientName,
           );
     return IgnorePointer(
@@ -4067,144 +4154,126 @@ class _GiftCelebrationState extends State<_GiftCelebration>
             opacity: fade.clamp(0.0, 1.0),
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: ColoredBox(color: Colors.black.withValues(alpha: .28)),
-                ),
-                if (animal != null)
+                if (settings.gifts) ...[
                   Positioned.fill(
-                    child: AnimalEffect(
-                      key: ValueKey('room-${animal.name}-animation'),
-                      animal: animal,
-                      progress: progress,
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: .28),
                     ),
                   ),
-                if (dragon)
-                  Positioned.fill(
-                    child: RoomDragonEffect(
-                      key: const ValueKey('room-dragon-animation'),
-                      progress: progress,
-                    ),
-                  ),
-                if (effect != null &&
-                    const {
-                      'fireworks',
-                      'aurora',
-                      'bubbles',
-                      'comets',
-                      'spotlight',
-                      'petals',
-                    }.contains(effect.effectId))
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: RoomEffectPainter(effect.effectId!, progress),
-                    ),
-                  ),
-                if (!dragon &&
-                    animal == null &&
-                    (effect == null ||
-                        !const {
-                          'fireworks',
-                          'aurora',
-                          'bubbles',
-                          'comets',
-                          'spotlight',
-                          'petals',
-                        }.contains(effect.effectId)))
-                  for (var i = 0; i < _particles.length; i++)
-                    Align(
-                      alignment: Alignment(
-                        _particles[i].$1,
-                        _particles[i].$2 - progress * .18,
-                      ),
-                      child: Transform.scale(
-                        scale: Curves.easeOutBack.transform(
-                          ((progress - i * .018) / .30).clamp(0.0, 1.0),
-                        ),
-                        child: Text(
-                          emoji,
-                          style: TextStyle(fontSize: _particles[i].$3),
-                        ),
+                  if (animal != null)
+                    Positioned.fill(
+                      child: AnimalEffect(
+                        key: ValueKey('room-${animal.name}-animation'),
+                        animal: animal,
+                        progress: progress,
                       ),
                     ),
-                if (gift != null &&
-                    widget.chain >= 5 &&
-                    gameMotionDuration(context, 1) != Duration.zero)
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: PrizeBurst(
-                        (progress * 2).clamp(0.0, 1.0),
-                        GiftCombos.tier(widget.chain),
+                  if (dragon)
+                    Positioned.fill(
+                      child: RoomDragonEffect(
+                        key: const ValueKey('room-dragon-animation'),
+                        progress: progress,
                       ),
                     ),
-                  ),
-                if (gift != null && !dragon && animal == null)
-                  Align(
-                    alignment: const Alignment(0, -.05),
-                    child: Transform.scale(
-                      scale: entrance * (1 + .08 * (1 - progress)),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.gold.withValues(alpha: .16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.gold.withValues(
-                                alpha: .75 * fade,
-                              ),
-                              blurRadius: 60,
-                              spreadRadius: 18,
-                            ),
-                          ],
+                  if (effect != null &&
+                      const {
+                        'fireworks',
+                        'aurora',
+                        'bubbles',
+                        'comets',
+                        'spotlight',
+                        'petals',
+                      }.contains(effect.effectId))
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: RoomEffectPainter(effect.effectId!, progress),
+                      ),
+                    ),
+                  if (!dragon &&
+                      animal == null &&
+                      (effect == null ||
+                          !const {
+                            'fireworks',
+                            'aurora',
+                            'bubbles',
+                            'comets',
+                            'spotlight',
+                            'petals',
+                          }.contains(effect.effectId)))
+                    for (var i = 0; i < _particles.length; i++)
+                      Align(
+                        alignment: Alignment(
+                          _particles[i].$1,
+                          _particles[i].$2 - progress * .18,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
+                        child: Transform.scale(
+                          scale: Curves.easeOutBack.transform(
+                            ((progress - i * .018) / .30).clamp(0.0, 1.0),
+                          ),
                           child: Text(
                             emoji,
-                            style: const TextStyle(fontSize: 100),
+                            style: TextStyle(fontSize: _particles[i].$3),
+                          ),
+                        ),
+                      ),
+                  if (gift != null &&
+                      widget.chain >= 5 &&
+                      gameMotionDuration(context, 1) != Duration.zero)
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: PrizeBurst(
+                          (progress * 2).clamp(0.0, 1.0),
+                          GiftCombos.tier(widget.chain),
+                        ),
+                      ),
+                    ),
+                  if (gift != null && !dragon && animal == null)
+                    Align(
+                      alignment: const Alignment(0, -.05),
+                      child: Transform.scale(
+                        scale: entrance * (1 + .08 * (1 - progress)),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.gold.withValues(alpha: .16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.gold.withValues(
+                                  alpha: .75 * fade,
+                                ),
+                                blurRadius: 60,
+                                spreadRadius: 18,
+                              ),
+                            ],
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Text(
+                              emoji,
+                              style: const TextStyle(fontSize: 100),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                Align(
-                  alignment: const Alignment(0, .68),
-                  child: Transform.scale(
-                    scale: entrance,
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 310),
-                      margin: const EdgeInsets.symmetric(horizontal: 24),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.primary, AppColors.accent],
-                        ),
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black45,
-                            blurRadius: 30,
-                            spreadRadius: 4,
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        gift != null && widget.chain > 1
-                            ? '$label  ×${widget.chain}'
-                            : label,
-                        textAlign: TextAlign.center,
-                        textDirection: directionOf(label),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
+                ],
+                if (settings.banners)
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 54, 16, 0),
+                      child: RoomGiftBanner(
+                        sender: effect?.sender ?? gift?.sender,
+                        senderName:
+                            effect?.sender?.name ?? gift?.senderName ?? '',
+                        detail: detail,
+                        emoji: emoji,
+                        animation: gift?.animation,
+                        chain: gift == null ? 1 : widget.chain,
+                        progress: progress,
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           );
@@ -4215,45 +4284,45 @@ class _GiftCelebrationState extends State<_GiftCelebration>
 }
 
 class _RoomMetaPills extends StatelessWidget {
-  const _RoomMetaPills({required this.room});
+  const _RoomMetaPills({required this.room, required this.onLevel});
 
   final Room room;
+  final VoidCallback onLevel;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        CountPill(
-          // The tag is data, but the only value the mock produces is the
-          // "chatting" state, so it is rendered from the catalogue for now.
-          label: room.roomType == 'wedding'
-              ? AppLocalizations.of(context).roomTypeWedding
-              : room.roomType == 'cinema'
-              ? AppLocalizations.of(context).roomTypeCinema
-              : room.roomType == 'courtroom'
-              ? AppLocalizations.of(context).roomTypeCourtroom
-              : AppLocalizations.of(context).roomTagChatting,
-          background: (AppPalette.of(context).light
-              ? AppPalette.of(context).surface.withValues(alpha: .85)
-              : Colors.white.withValues(alpha: 0.10)),
-          foreground: AppPalette.of(context).textPrimary,
-        ),
-        const SizedBox(width: 8),
-        CountPill(
-          label: room.language,
-          icon: Icons.language_rounded,
-          background: Colors.white.withValues(alpha: 0.10),
-          foreground: AppColors.accent,
-        ),
-        const SizedBox(width: 8),
-        CountPill(
-          label: '${room.memberCount}',
-          icon: Icons.people_rounded,
-          background: Colors.white.withValues(alpha: 0.10),
-          foreground: AppPalette.of(context).textPrimary,
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          if (room.level case final level?) ...[
+            RoomLevelPill(level: level, onTap: onLevel),
+            const SizedBox(width: 8),
+          ],
+          CountPill(
+            dense: true,
+            // The tag is data, but the only value the mock produces is the
+            // "chatting" state, so it is rendered from the catalogue for now.
+            label: room.roomType == 'wedding'
+                ? AppLocalizations.of(context).roomTypeWedding
+                : room.roomType == 'cinema'
+                ? AppLocalizations.of(context).roomTypeCinema
+                : room.roomType == 'courtroom'
+                ? AppLocalizations.of(context).roomTypeCourtroom
+                : AppLocalizations.of(context).roomTagChatting,
+            background: Colors.black.withValues(alpha: .28),
+            foreground: AppPalette.of(context).textPrimary,
+          ),
+          const SizedBox(width: 8),
+          CountPill(
+            dense: true,
+            label: room.language,
+            icon: Icons.language_rounded,
+            background: Colors.black.withValues(alpha: .28),
+            foreground: AppColors.accent,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -4280,10 +4349,9 @@ class _WaitingParticipants extends StatelessWidget {
         .where((user) => !seated.contains(user.id))
         .toList(growable: false);
     if (waiting.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 3, 12, 0),
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
       child: SizedBox(
-        width: double.infinity,
         height: 30,
         child: SingleChildScrollView(
           key: const ValueKey('room-waiting-strip'),
@@ -4375,6 +4443,7 @@ class _SeatGrid extends StatelessWidget {
                         seat: seats[i],
                         compact: roomType != 'normal',
                         cinema: roomType == 'cinema',
+                        wedding: roomType == 'wedding',
                         micOn: micOn,
                         onTap: () => onSeatTap(seats[i]),
                         onHold: () => onSeatHold(seats[i]),
@@ -4411,6 +4480,7 @@ class _SeatTile extends StatelessWidget {
     required this.onUserTap,
     this.compact = false,
     this.cinema = false,
+    this.wedding = false,
   });
 
   final Seat seat;
@@ -4420,6 +4490,7 @@ class _SeatTile extends StatelessWidget {
   final ValueChanged<AppUser> onUserTap;
   final bool compact;
   final bool cinema;
+  final bool wedding;
 
   @override
   Widget build(BuildContext context) {
@@ -4439,7 +4510,23 @@ class _SeatTile extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  if (user == null)
+                  if (wedding)
+                    WeddingArch(
+                      size: 34,
+                      user: user,
+                      child: seat.reservedForName != null
+                          ? const _ReservedMark(color: AppColors.gold)
+                          : Icon(
+                              seat.locked
+                                  ? Icons.lock_rounded
+                                  : Icons.add_rounded,
+                              color: AppColors.gold,
+                              size: 18,
+                            ),
+                    )
+                  else if (user == null && seat.reservedForName != null)
+                    const _ReservedMark(color: AppColors.gold)
+                  else if (user == null)
                     Icon(
                       seat.locked
                           ? Icons.lock_rounded
@@ -4474,7 +4561,7 @@ class _SeatTile extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              user?.name ?? '${seat.index}',
+              user?.name ?? seat.reservedForName ?? '${seat.index}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -4488,61 +4575,62 @@ class _SeatTile extends StatelessWidget {
     }
 
     if (user == null) {
-      return GestureDetector(
-        onTap: onTap,
-        onLongPress: onHold,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              height: 38,
-              width: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppPalette.of(context).surface
-                    .withValues(alpha: AppPalette.of(context).light ? .85 : .1),
-                border: Border.all(
-                  color: (AppPalette.of(context).light
-                      ? AppPalette.of(context).surface.withValues(alpha: .85)
-                      : Colors.white.withValues(alpha: 0.10)),
+      final l = AppLocalizations.of(context);
+      final reservedFor = seat.reservedForName;
+      return Semantics(
+        button: true,
+        label:
+            '${seat.index} ${reservedFor != null
+                ? l.roomSeatReservedFor(reservedFor)
+                : seat.locked
+                ? l.roomSeatLocked
+                : l.roomSeatOpen}',
+        excludeSemantics: true,
+        child: GestureDetector(
+          onTap: onTap,
+          onLongPress: onHold,
+          behavior: HitTestBehavior.opaque,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                height: 50,
+                width: 50,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: .2),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (reservedFor != null)
+                      const _ReservedMark(color: Colors.white)
+                    else
+                      Icon(
+                        seat.locked ? Icons.lock_rounded : Icons.add_rounded,
+                        color: Colors.white.withValues(alpha: .85),
+                        size: seat.locked ? 20 : 26,
+                      ),
+                    if (seat.micLocked) const SeatMicrophoneBadge(),
+                  ],
                 ),
               ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    seat.locked ? Icons.lock_rounded : Icons.add_rounded,
-                    color: AppPalette.of(context).textSecondary,
-                    size: 20,
-                  ),
-                  if (seat.micLocked) const SeatMicrophoneBadge(),
-                ],
+              const SizedBox(height: 4),
+              Text(
+                reservedFor ?? '${seat.index}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: kFontFamily,
+                  fontFamilyFallback: kFontFallback,
+                  fontSize: 11,
+                  height: 1.3,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: .75),
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${seat.index}',
-              style: TextStyle(
-                fontFamily: kFontFamily,
-                fontFamilyFallback: kFontFallback,
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                color: AppPalette.of(context).textSecondary,
-              ),
-            ),
-            Text(
-              seat.locked
-                  ? AppLocalizations.of(context).roomSeatLocked
-                  : AppLocalizations.of(context).roomSeatOpen,
-              style: TextStyle(
-                fontFamily: kFontFamily,
-                fontFamilyFallback: kFontFallback,
-                fontSize: 10,
-                color: AppPalette.of(context).textTertiary,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -4554,8 +4642,8 @@ class _SeatTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          width: 40,
-          height: 40,
+          width: 52,
+          height: 52,
           child: Stack(
             alignment: Alignment.center,
             clipBehavior: Clip.none,
@@ -4568,7 +4656,7 @@ class _SeatTile extends StatelessWidget {
                   muted: seat.micLocked || user.micLocked || muted,
                   child: AvatarCircle(
                     user: user,
-                    size: 36,
+                    size: 48,
                     ringColor: user.isHost
                         ? AppColors.danger
                         : AppColors.primary.withValues(alpha: 0.8),
@@ -4629,30 +4717,61 @@ class _SeatTile extends StatelessWidget {
   }
 }
 
+/// A lock with "Reserved" under it, so the name keeps the line below the seat.
+class _ReservedMark extends StatelessWidget {
+  const _ReservedMark({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(4),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.lock_rounded, color: color, size: 16),
+          Text(
+            AppLocalizations.of(context).roomSeatReserved,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 // ------------------------------------------------------------ chat panel
 
 class _ChatPanel extends StatefulWidget {
   const _ChatPanel({
     required this.messages,
     required this.participants,
-    required this.controller,
-    required this.focusNode,
+    required this.audienceCount,
+    required this.audience,
+    required this.onMembers,
+    this.reward,
     required this.scrollController,
-    required this.onSend,
-    required this.onGift,
     required this.onProfile,
+    required this.onDismissKeyboard,
     required this.expanded,
     required this.onToggleExpand,
   });
 
   final List<ChatMessage> messages;
   final List<AppUser> participants;
-  final TextEditingController controller;
-  final FocusNode focusNode;
+  final int audienceCount;
+  final Widget audience;
+  final VoidCallback onMembers;
+  final Widget? reward;
   final ScrollController scrollController;
-  final VoidCallback onSend;
-  final VoidCallback onGift;
   final ValueChanged<AppUser> onProfile;
+  final VoidCallback onDismissKeyboard;
   final bool expanded;
   final VoidCallback? onToggleExpand;
 
@@ -4662,9 +4781,18 @@ class _ChatPanel extends StatefulWidget {
 
 class _ChatPanelState extends State<_ChatPanel> {
   String _filter = 'all';
+  // Messages already in the feed, so scrolling back to one does not fade it in
+  // again as if it had just been sent.
+  final _known = <Object>{};
+
+  static Object _identity(ChatMessage message) =>
+      message.id.isEmpty ? message : message.id;
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _known.addAll(widget.messages.map(_identity));
+    });
     final l = AppLocalizations.of(context);
     final people = <String, AppUser>{
       for (final message in widget.messages)
@@ -4693,72 +4821,118 @@ class _ChatPanelState extends State<_ChatPanel> {
         children: [
           Row(
             children: [
-              Expanded(
-                child: RoomChatFilters(
-                  people: people.values.toList(),
-                  selected: _filter,
-                  onSelected: (value) => setState(() => _filter = value),
+              Container(
+                height: 30,
+                constraints: const BoxConstraints(maxWidth: 190),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: .28),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: RoomChatFilters(
+                        people: people.values.toList(),
+                        selected: _filter,
+                        onSelected: (value) => setState(() => _filter = value),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('room-chat-expand-toggle'),
+                      onPressed: widget.onToggleExpand,
+                      tooltip: widget.expanded
+                          ? l.roomChatCollapse
+                          : l.roomChatExpand,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 38,
+                        height: 30,
+                      ),
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      iconSize: 16,
+                      color: Colors.white,
+                      icon: Icon(
+                        widget.expanded
+                            ? Icons.close_fullscreen_rounded
+                            : Icons.open_in_full_rounded,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              IconButton(
-                key: const ValueKey('room-chat-expand-toggle'),
-                onPressed: widget.onToggleExpand,
-                tooltip: widget.expanded
-                    ? AppLocalizations.of(context).roomChatCollapse
-                    : AppLocalizations.of(context).roomChatExpand,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 40,
-                  height: 28,
-                ),
-                visualDensity: VisualDensity.compact,
-                iconSize: 18,
-                color: AppPalette.of(context).textSecondary,
-                icon: Icon(
-                  widget.expanded
-                      ? Icons.close_fullscreen_rounded
-                      : Icons.open_in_full_rounded,
+              const SizedBox(width: 8),
+              Expanded(child: widget.audience),
+              const SizedBox(width: 6),
+              GestureDetector(
+                key: const ValueKey('room-audience-count'),
+                onTap: widget.onMembers,
+                child: CountPill(
+                  label: '${widget.audienceCount}',
+                  icon: Icons.person_outline_rounded,
+                  background: Colors.black.withValues(alpha: .28),
+                  foreground: Colors.white,
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 6),
           Expanded(
             // Reversed so the feed sits on the bottom edge and new messages
             // land next to the input, the way chat is expected to behave.
-            child: messages.isEmpty
-                ? Center(
-                    child: Text(
-                      l.roomChatFilterEmpty,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppPalette.of(context).textSecondary,
-                      ),
-                    ),
-                  )
-                : ListView.separated(
-                    key: ValueKey('room-chat-history-$_filter'),
-                    controller: widget.scrollController,
-                    reverse: true,
-                    padding: EdgeInsets.zero,
-                    itemCount: widget.expanded
-                        ? messages.length
-                        : messages.length.clamp(0, 5),
-                    separatorBuilder: (_, _) => const SizedBox(height: 4),
-                    itemBuilder: (context, i) => _ChatRow(
-                      key: messages[messages.length - 1 - i].id.isEmpty
-                          ? ObjectKey(messages[messages.length - 1 - i])
-                          : ValueKey(messages[messages.length - 1 - i].id),
-                      message: messages[messages.length - 1 - i],
-                      onProfile: widget.onProfile,
-                    ),
+            child: GestureDetector(
+              // A tap beside the messages puts the keyboard away. Dragging
+              // still scrolls, and people in the list keep their own tap.
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onDismissKeyboard,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: messages.isEmpty
+                        ? Center(
+                            child: Text(
+                              l.roomChatFilterEmpty,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppPalette.of(context).textSecondary,
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            key: ValueKey('room-chat-history-$_filter'),
+                            controller: widget.scrollController,
+                            reverse: true,
+                            padding: EdgeInsetsDirectional.only(
+                              end: widget.reward == null ? 0 : 52,
+                            ),
+                            itemCount: messages.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 4),
+                            itemBuilder: (context, i) => _ChatRow(
+                              key: messages[messages.length - 1 - i].id.isEmpty
+                                  ? ObjectKey(messages[messages.length - 1 - i])
+                                  : ValueKey(
+                                      messages[messages.length - 1 - i].id,
+                                    ),
+                              message: messages[messages.length - 1 - i],
+                              arriving: !_known.contains(
+                                _identity(messages[messages.length - 1 - i]),
+                              ),
+                              onProfile: widget.onProfile,
+                            ),
+                          ),
                   ),
-          ),
-          const SizedBox(height: 6),
-          _ChatInput(
-            controller: widget.controller,
-            focusNode: widget.focusNode,
-            onSend: widget.onSend,
-            onGift: widget.onGift,
+                  if (widget.reward != null)
+                    PositionedDirectional(
+                      end: 0,
+                      bottom: 2,
+                      child: widget.reward!,
+                    ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -4767,9 +4941,15 @@ class _ChatPanelState extends State<_ChatPanel> {
 }
 
 class _ChatRow extends StatelessWidget {
-  const _ChatRow({super.key, required this.message, required this.onProfile});
+  const _ChatRow({
+    super.key,
+    required this.message,
+    required this.arriving,
+    required this.onProfile,
+  });
 
   final ChatMessage message;
+  final bool arriving;
   final ValueChanged<AppUser> onProfile;
 
   @override
@@ -4808,6 +4988,7 @@ class _ChatRow extends StatelessWidget {
               )
             : message.text);
     return GameArrival(
+      play: arriving,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -4820,7 +5001,7 @@ class _ChatRow extends StatelessWidget {
           else
             CircleAvatar(
               radius: 13,
-              backgroundColor: AppPalette.of(context).surfaceHigh,
+              backgroundColor: Colors.white.withValues(alpha: .16),
               child: const Icon(
                 Icons.campaign_rounded,
                 size: 16,
@@ -4854,9 +5035,8 @@ class _ChatRow extends StatelessWidget {
                 Container(
                   padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 4),
                   decoration: BoxDecoration(
-                    color: AppPalette.of(context).surfaceHigh
-                        .withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.black.withValues(alpha: .34),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     text,
@@ -5147,256 +5327,7 @@ class _GiftSheetState extends State<_GiftSheet> {
   }
 }
 
-class _ChatInput extends StatelessWidget {
-  const _ChatInput({
-    required this.controller,
-    required this.focusNode,
-    required this.onSend,
-    required this.onGift,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final VoidCallback onSend;
-  final VoidCallback onGift;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            key: const ValueKey('room-chat-composer'),
-            controller: controller,
-            focusNode: focusNode,
-            textInputAction: TextInputAction.send,
-            onSubmitted: (_) => onSend(),
-            style: TextStyle(
-              fontFamily: kFontFamily,
-              fontFamilyFallback: kFontFallback,
-              fontSize: 14,
-              color: AppPalette.of(context).textPrimary,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: l.roomChatHint,
-              fillColor: AppPalette.of(context).inputFill,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
-              suffixIconConstraints: const BoxConstraints.tightFor(
-                width: 42,
-                height: 42,
-              ),
-              suffixIcon: IconButton(
-                tooltip: l.momentsSend,
-                padding: EdgeInsets.zero,
-                icon: const Icon(
-                  Icons.send_rounded,
-                  size: 17,
-                  color: AppColors.accent,
-                ),
-                onPressed: onSend,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        GestureDetector(
-          key: const ValueKey('room-open-gifts'),
-          onTap: onGift,
-          behavior: HitTestBehavior.opaque,
-          child: Tooltip(
-            message: l.giftSendTitle,
-            child: SizedBox.square(
-              dimension: 42,
-              child: Center(
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [AppColors.danger, AppColors.warning],
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.card_giftcard_rounded,
-                    size: 17,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 // ----------------------------------------------------------- control bar
-
-class _ControlBar extends StatelessWidget {
-  const _ControlBar({
-    required this.micOn,
-    required this.onToggleMic,
-    required this.micLocked,
-    required this.reward,
-    required this.onReward,
-    required this.onGame,
-    required this.onMusic,
-    required this.onEffects,
-    required this.onMore,
-    required this.onReaction,
-  });
-
-  final bool micOn;
-  final VoidCallback onToggleMic;
-  final bool micLocked;
-  final RoomRewardStatus? reward;
-  final VoidCallback onReward;
-  final VoidCallback onGame;
-  final VoidCallback onMusic;
-  final VoidCallback onEffects;
-  final VoidCallback onReaction;
-  final VoidCallback onMore;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          Expanded(
-            child: _ControlButton(
-              key: const ValueKey('room-mic-toggle'),
-              icon: micLocked
-                  ? Icons.lock_rounded
-                  : micOn
-                  ? Icons.mic_rounded
-                  : Icons.mic_off_rounded,
-              label: micLocked
-                  ? l10n.roomMicrophoneLocked
-                  : l10n.roomControlMic,
-              background: micOn
-                  ? AppColors.micActive
-                  : AppPalette.of(context).surfaceHigh,
-              foreground: micOn && !micLocked ? Colors.white : AppColors.danger,
-              onTap: onToggleMic,
-            ),
-          ),
-          Expanded(
-            child: _ControlButton(
-              icon: Icons.card_giftcard_rounded,
-              label: l10n.roomCelebrationsTitle,
-              rim: AppColors.levelPink,
-              onTap: onEffects,
-            ),
-          ),
-          Expanded(
-            child: _ControlButton(
-              icon: Icons.sports_esports_rounded,
-              label: l10n.roomControlGame,
-              rim: AppColors.accent,
-              onTap: onGame,
-            ),
-          ),
-          Expanded(
-            child: _ControlButton(
-              icon: Icons.emoji_emotions_outlined,
-              label: l10n.roomSeatReaction,
-              onTap: onReaction,
-            ),
-          ),
-          Expanded(
-            child: _ControlButton(
-              key: const ValueKey('room-music-button'),
-              icon: Icons.music_note_rounded,
-              label: l10n.roomMusicShort,
-              onTap: onMusic,
-            ),
-          ),
-          Expanded(
-            child: _TreasureChest(status: reward, onTap: onReward),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ControlButton extends StatelessWidget {
-  const _ControlButton({
-    super.key,
-    this.rim,
-    required this.icon,
-    required this.label,
-    this.background,
-    this.foreground,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final Color? background;
-  final Color? foreground;
-  final Color? rim;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final button = Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: background ?? AppPalette.of(context).surfaceHigh,
-        shape: BoxShape.circle,
-      ),
-      child: Icon(
-        icon,
-        size: 18,
-        color: foreground ?? AppPalette.of(context).textPrimary,
-      ),
-    );
-    return Opacity(
-      opacity: onTap == null ? 0.4 : 1,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (rim != null && onTap != null)
-              ArcadeFrame(radius: 16, tint: rim!, child: button)
-            else
-              button,
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: kFontFamily,
-                fontFamilyFallback: kFontFallback,
-                fontSize: 10,
-                color: AppPalette.of(context).textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Timed reward chest. The countdown is cosmetic here —
 /// SERVER: the real timer must be authoritative or it will be farmed.

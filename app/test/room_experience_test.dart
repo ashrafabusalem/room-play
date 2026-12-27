@@ -298,12 +298,12 @@ void main() {
       },
     );
   }
-  testWidgets('collapsed room chat shows five messages and expands to all', (
+  testWidgets('older room messages stay reachable without expanding the chat', (
     t,
   ) async {
     final server = await pumpExperience(t, 'en', 'normal');
     server.extraChat.addAll([
-      for (var id = 4; id <= 8; id++)
+      for (var id = 4; id <= 30; id++)
         {
           'id': '$id',
           'text': 'Message $id',
@@ -314,10 +314,24 @@ void main() {
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();
     final chat = find.byKey(const ValueKey('room-chat-history-all'));
-    expect(t.widget<ListView>(chat).semanticChildCount, 5);
+    expect(find.text('Message 30'), findsOneWidget);
+    expect(find.text('Message 12'), findsNothing);
+    // Pull down to read back, then return: nothing vanishes or fades again.
+    await t.scrollUntilVisible(
+      find.text('Message 12'),
+      80,
+      scrollable: find.descendant(of: chat, matching: find.byType(Scrollable)),
+    );
+    expect(find.text('Message 12').hitTestable(), findsOneWidget);
+    final fade = t.widget<Opacity>(
+      find
+          .ancestor(of: find.text('Message 12'), matching: find.byType(Opacity))
+          .first,
+    );
+    expect(fade.opacity, 1);
     await t.tap(find.byKey(const ValueKey('room-chat-expand-toggle')));
     await t.pumpAndSettle();
-    expect(t.widget<ListView>(chat).semanticChildCount, 8);
+    expect(t.widget<ListView>(chat).semanticChildCount, 30);
     await t.pumpWidget(const SizedBox());
   });
 
@@ -427,10 +441,15 @@ void main() {
           of: find.byKey(const ValueKey('room-mic-toggle')),
           matching: find.byIcon(Icons.mic_off_rounded),
         );
-        expect(t.widget<Icon>(muted).color, AppColors.danger);
-        await t.pump(const Duration(seconds: 2));
-        await t.pumpAndSettle();
-        expect(t.widget<Icon>(muted).color, AppColors.danger);
+        // Only someone on a seat has a microphone button, and it starts muted.
+        for (var refresh = 0; refresh < 2; refresh++) {
+          expect(muted, accept ? findsOneWidget : findsNothing);
+          if (accept) {
+            expect(t.widget<Icon>(muted).color, AppColors.danger);
+          }
+          await t.pump(const Duration(seconds: 2));
+          await t.pumpAndSettle();
+        }
         expect(
           server.requests.where((r) => r.url.path.endsWith('/microphone')),
           isEmpty,

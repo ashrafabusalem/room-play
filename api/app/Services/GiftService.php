@@ -24,6 +24,8 @@ class GiftService {
    $meta['other_user_id']=$sender->public_id;$meta['other_user_name']=$sender->name;CoinTransaction::create(['reference'=>(string)Str::uuid(),'wallet_id'=>$to->id,'amount'=>$gift->price,'balance_after'=>$to->balance,'type'=>'gift_received','description'=>'Gift received: '.$gift->name_en,'metadata'=>$meta]);
    $roomGift=RoomGift::create(['room_id'=>$room->id,'gift_id'=>$gift->id,'sender_id'=>$sender->id,'recipient_id'=>$recipient->id,'request_id'=>$requestId,'price'=>$gift->price]);
    RoomChallenges::score($roomGift);
+   // A gift to yourself costs nothing, so it must not level the room up.
+   if($sender->id!==$recipient->id)Room::whereKey($room->id)->increment('gift_gold',$gift->price);
    $message=RoomMessage::create(['room_id'=>$room->id,'user_id'=>$sender->id,'type'=>'gift','body'=>$gift->name_en,'metadata'=>['emoji'=>$gift->emoji,'animation'=>$gift->animation,'name_en'=>$gift->name_en,'name_ar'=>$gift->name_ar,'price'=>$gift->price,'recipient_id'=>$recipient->public_id,'recipient_name'=>$recipient->name]]);
    return [$roomGift,true,$message->load(['user','room'])];
   });}catch(QueryException $e){$existing=RoomGift::where(['sender_id'=>$sender->id,'request_id'=>$requestId])->first();if($existing)return [$existing,false,null];throw $e;}

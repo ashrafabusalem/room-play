@@ -34,7 +34,9 @@ class LiveGift {
     required this.senderName,
     required this.recipientName,
     this.animation,
+    this.sender,
   });
+  final AppUser? sender;
   final String emoji;
   final String nameEn;
   final String nameAr;
@@ -49,6 +51,7 @@ class LiveGift {
     senderName: message.sender?.name ?? '',
     recipientName: message.giftRecipientName ?? '',
     animation: message.giftAnimation,
+    sender: message.sender,
   );
   factory LiveGift.fromJson(Map<String, dynamic> json) {
     final sender = json['sender'] as Map<String, dynamic>? ?? {};

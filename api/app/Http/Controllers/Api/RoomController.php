@@ -413,10 +413,14 @@ class RoomController extends Controller
                     $room->increment('state_version');
                 }
                 $seat = RoomSeat::where('room_id', $room->id)->where('position', $position)->lockForUpdate()->firstOrFail();
-                abort_if($seat->is_locked && $locked->host_user_id !== $request->user()->id, 403, 'This seat is locked.');
+                abort_if($seat->is_locked && $locked->host_user_id !== $request->user()->id
+                    && $seat->reserved_for_user_id !== $request->user()->id, 403, 'This seat is locked.');
                 abort_if($seat->user_id && $seat->user_id !== $request->user()->id, 409, 'This seat is already occupied.');
                 RoomSeat::where('room_id', $room->id)->where('user_id', $request->user()->id)->whereKeyNot($seat->id)->update(['user_id' => null, 'mic_muted' => true]);
-                $seat->update(['user_id' => $request->user()->id, 'mic_muted' => true]);
+                // Sitting down, here or elsewhere, ends the person's reservation.
+                $this->releaseReservations($room->id, $request->user()->id);
+                $seat->update(['user_id' => $request->user()->id, 'mic_muted' => true,
+                    ...($seat->reserved_for_user_id ? ['is_locked' => false, 'reserved_for_user_id' => null] : [])]);
                 RoomMember::where(['room_id' => $room->id, 'user_id' => $request->user()->id])
                     ->update(['last_seen_at' => now()]);
             });
@@ -527,9 +531,26 @@ class RoomController extends Controller
 
     public function leaveSeat(Request $request, Room $room): JsonResponse
     {
-        RoomSeat::where('room_id', $room->id)->where('user_id', $request->user()->id)->update(['user_id' => null, 'mic_muted' => true]);
+        $reserve = $request->boolean('reserve');
+        if ($reserve) $this->assertModerator($request, $room);
+        $userId = $request->user()->id;
+        DB::transaction(function () use ($room, $userId, $reserve) {
+            Room::whereKey($room->id)->lockForUpdate()->firstOrFail();
+            $seat = RoomSeat::where(['room_id' => $room->id, 'user_id' => $userId])->lockForUpdate()->first();
+            if (! $seat) return;
+            if ($reserve) $this->releaseReservations($room->id, $userId);
+            $seat->update(['user_id' => null, 'mic_muted' => true,
+                ...($reserve ? ['is_locked' => true, 'reserved_for_user_id' => $userId] : [])]);
+        });
 
         return $this->state($room, true);
+    }
+
+    /** Reopen any seat this person was keeping. */
+    private function releaseReservations(int $roomId, int $userId): void
+    {
+        RoomSeat::where(['room_id' => $roomId, 'reserved_for_user_id' => $userId])
+            ->update(['is_locked' => false, 'reserved_for_user_id' => null]);
     }
 
     public function microphone(Request $request, Room $room): JsonResponse
@@ -578,7 +599,7 @@ class RoomController extends Controller
         $data = $request->validate(['locked' => ['required', 'boolean']]);
         $seat = RoomSeat::where('room_id', $room->id)->where('position', $position)->firstOrFail();
         abort_if($data['locked'] && $seat->user_id, 409, 'Remove the occupant before locking this seat.');
-        $seat->update(['is_locked' => $data['locked']]);
+        $seat->update(['is_locked' => $data['locked'], 'reserved_for_user_id' => null]);
 
         return $this->state($room, true);
     }
@@ -610,6 +631,7 @@ class RoomController extends Controller
                 ['banned_by' => $request->user()->id, 'expires_at' => now()->addMinutes($duration)],
             );
             else RoomBan::where(['room_id' => $room->id, 'user_id' => $user->id])->delete();
+            $this->releaseReservations($room->id, $user->id);
             RoomSeat::where(['room_id' => $room->id, 'user_id' => $user->id])->update(['user_id' => null, 'mic_muted' => true]);
             RoomMember::where(['room_id' => $room->id, 'user_id' => $user->id])->delete();
             DB::table('room_speaker_invitations')->where(['room_id' => $room->id, 'user_id' => $user->id])->delete();
@@ -635,6 +657,7 @@ class RoomController extends Controller
                 ['room_id' => $room->id, 'user_id' => $user->id],
                 ['banned_by' => $request->user()->id, 'expires_at' => $expiresAt],
             );
+            $this->releaseReservations($room->id, $user->id);
             RoomSeat::where(['room_id' => $room->id, 'user_id' => $user->id])->update(['user_id' => null, 'mic_muted' => true]);
             RoomMember::where(['room_id' => $room->id, 'user_id' => $user->id])->delete();
             DB::table('room_speaker_invitations')->where(['room_id' => $room->id, 'user_id' => $user->id])->delete();
@@ -765,6 +788,7 @@ class RoomController extends Controller
         $data = $request->validate(['moderator' => ['required', 'boolean']]);
         $member = RoomMember::where(['room_id' => $room->id, 'user_id' => $user->id])->firstOrFail();
         $member->update(['role' => $data['moderator'] ? 'moderator' : 'member']);
+        if (! $data['moderator']) $this->releaseReservations($room->id, $member->user_id);
         return $this->state($room, true);
     }
 

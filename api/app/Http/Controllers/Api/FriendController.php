@@ -35,7 +35,8 @@ class FriendController extends Controller
 
     public function requests(Request $request): JsonResponse
     {
-        $rows = FriendRequest::where('addressee_id', $request->user()->id)->where('status', 'pending')->with('requester')->latest()->get();
+        $rows = FriendRequest::where('addressee_id', $request->user()->id)->where('status', 'pending')
+            ->whereHas('requester', fn ($q) => $q->whereNull('blocked_at'))->with('requester')->latest()->get();
         return response()->json(['requests' => $rows->map(fn ($row) => [
             'id' => (string) $row->id, 'user' => $this->user($row->requester), 'created_at' => $row->created_at->toISOString(),
         ])->values()]);
@@ -43,12 +44,12 @@ class FriendController extends Controller
 
     public function followers(Request $request): JsonResponse
     {
-        return response()->json(['users' => $request->user()->followers()->latest('user_follows.created_at')->get()->map(fn ($u) => $this->user($u))->values()]);
+        return response()->json(['users' => $request->user()->followers()->whereNull('users.blocked_at')->latest('user_follows.created_at')->get()->map(fn ($u) => $this->user($u))->values()]);
     }
 
     public function following(Request $request): JsonResponse
     {
-        return response()->json(['users' => $request->user()->following()->latest('user_follows.created_at')->get()->map(fn ($u) => $this->user($u))->values()]);
+        return response()->json(['users' => $request->user()->following()->whereNull('users.blocked_at')->latest('user_follows.created_at')->get()->map(fn ($u) => $this->user($u))->values()]);
     }
 
     public function removeFollower(Request $request, User $user): JsonResponse

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/locale/locale_controller.dart';
 import '../../core/theme/app_colors.dart';
@@ -17,7 +18,10 @@ import 'achievements_screen.dart';
 import 'daily_missions_screen.dart';
 import 'cosmetics_screen.dart';
 import 'profile_visitors_screen.dart';
+import 'profile_banner.dart';
 import 'profile_edit_dialog.dart';
+import 'profile_identity_header.dart';
+import 'social_hub_screen.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
 import '../home/offers_screen.dart';
@@ -199,12 +203,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
           MaterialPageRoute<void>(builder: (_) => const AchievementsScreen()),
         );
       case 'privacy':
+        // Opening with guessed values would show the wrong privacy choice.
+        if (_profile == null) await _load();
+        if (!mounted) return;
+        if (_profile == null) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(l.errorNetwork)));
+          return;
+        }
         await Navigator.push(
           context,
           MaterialPageRoute<void>(
             builder: (_) => PrivacySafetyScreen(
-              messagePrivacy: _profile?.dmPrivacy ?? 'everyone',
-              showOnlineStatus: _profile?.showOnlineStatus ?? true,
+              messagePrivacy: _profile!.dmPrivacy,
+              showOnlineStatus: _profile!.showOnlineStatus,
             ),
           ),
         );
@@ -219,6 +231,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (id == null) return;
     await _openPage(PublicProfileScreen(userId: id, initialMoments: moments));
     if (mounted) await _load();
+  }
+
+  Future<void> _openSocial(int tab) async {
+    await _openPage(SocialHubScreen(initialTab: tab));
+    if (mounted) await _load();
+  }
+
+  Future<void> _copyId(String id) async {
+    await Clipboard.setData(ClipboardData(text: id));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).profileIdCopied)),
+      );
+    }
   }
 
   Future<void> _openPage(Widget page) =>
@@ -241,45 +267,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
       avatarUrl: _profile?.avatarUrl,
       avatarFrame: _profile?.avatarFrame,
     );
-    final accountActions = [
-      _AccountAction(
+    final shortcuts = [
+      _Shortcut(
         key: const ValueKey('profile-visitors-top'),
-        icon: Icons.visibility_outlined,
+        icon: Icons.visibility_rounded,
         color: AppColors.accent,
         label: l.profileVisitors,
         onTap: () => _openPage(const ProfileVisitorsScreen()),
       ),
-      _AccountAction(
+      _Shortcut(
         key: const ValueKey('profile-my-moments'),
-        icon: Icons.auto_awesome_outlined,
+        icon: Icons.auto_awesome_rounded,
         color: AppColors.levelPink,
         label: l.profileMyMoments,
         onTap: canOpen ? () => _openDetails(moments: true) : null,
       ),
-      _AccountAction(
-        key: const ValueKey('profile-relationships'),
-        icon: Icons.favorite_border_rounded,
+      _Shortcut(
+        key: const ValueKey('profile-daily-missions'),
+        icon: Icons.calendar_month_rounded,
+        color: AppColors.success,
+        label: l.dailyTitle,
+        onTap: () => _openPage(const DailyMissionsScreen()),
+      ),
+      _Shortcut(
+        key: const ValueKey('profile-cosmetics'),
+        icon: Icons.filter_frames_rounded,
         color: AppColors.primaryAlt,
+        label: l.cosmeticsTitle,
+        onTap: () => _openPage(const CosmeticsScreen()),
+      ),
+      _Shortcut(
+        key: const ValueKey('profile-relationships'),
+        icon: Icons.favorite_rounded,
+        color: AppColors.danger,
         label: l.profileRelationships,
         onTap: canOpen ? _openDetails : null,
       ),
-    ];
-    final activityActions = [
-      _AccountAction(
-        icon: Icons.emoji_events_outlined,
-        color: AppColors.warning,
+      _Shortcut(
+        icon: Icons.emoji_events_rounded,
+        color: AppColors.gold,
         label: l.profileAchievements,
         onTap: () => _openPage(const AchievementsScreen()),
       ),
-      _AccountAction(
-        icon: Icons.leaderboard_outlined,
+      _Shortcut(
+        icon: Icons.leaderboard_rounded,
         color: AppColors.accent,
         label: l.rankingsTitle,
         onTap: () => _openPage(const RankingsScreen()),
       ),
-      _AccountAction(
-        icon: Icons.local_offer_outlined,
-        color: AppColors.levelPink,
+      _Shortcut(
+        icon: Icons.local_offer_rounded,
+        color: AppColors.warning,
         label: l.homeOffersTitle,
         onTap: () => _openPage(const OffersScreen()),
       ),
@@ -317,67 +355,102 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 children: [
                   Material(
                     color: AppColors.heroFrom,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(24),
                     clipBehavior: Clip.antiAlias,
-                    child: Ink(
-                      decoration: const BoxDecoration(
-                        gradient: AppColors.heroGradient,
-                      ),
-                      child: InkWell(
-                        key: const ValueKey('profile-open-details'),
-                        onTap: canOpen ? _openDetails : null,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            children: [
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white54),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(3),
-                                  child: AvatarCircle(user: account, size: 58),
-                                ),
+                    child: Stack(
+                      children: [
+                        const Positioned.fill(child: ProfileCoverArt()),
+                        Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            key: const ValueKey('profile-open-details'),
+                            onTap: canOpen ? _openDetails : null,
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.fromSTEB(
+                                16,
+                                18,
+                                10,
+                                14,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      displayName,
-                                      textDirection: directionOf(displayName),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
+                              child: Row(
+                                children: [
+                                  DecoratedBox(
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white24,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(3),
+                                      child: AvatarCircle(
+                                        user: account,
+                                        size: 72,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
-                                    LevelBadge(level: account.level),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      l.profileOpenDetails,
-                                      style: const TextStyle(
-                                        color: Colors.white70,
-                                        fontSize: 12,
-                                      ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          displayName,
+                                          textDirection: directionOf(
+                                            displayName,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        _LevelPill(level: account.level),
+                                        if (id != null)
+                                          ProfileIdButton(
+                                            key: const ValueKey(
+                                              'profile-my-id-copy',
+                                            ),
+                                            id: id,
+                                            color: Colors.white,
+                                            onTap: () => _copyId(id),
+                                          ),
+                                      ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  const _ForwardChevron(color: Colors.white),
+                                ],
                               ),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                color: Colors.white,
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  ProfileStatStrip(
+                    stats: [
+                      (
+                        key: const ValueKey('profile-my-following'),
+                        value: _profile?.following ?? 0,
+                        label: l.profileFollowing,
+                        onTap: () => _openSocial(2),
+                      ),
+                      (
+                        key: const ValueKey('profile-my-followers'),
+                        value: _profile?.followers ?? 0,
+                        label: l.profileFollowers,
+                        onTap: () => _openSocial(1),
+                      ),
+                      (
+                        key: const ValueKey('profile-my-friends'),
+                        value: _profile?.friends ?? 0,
+                        label: l.profileFriends,
+                        onTap: () => _openSocial(0),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   _CoinCard(
@@ -389,36 +462,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     color: palette.surface,
                     clipBehavior: Clip.antiAlias,
                     borderRadius: BorderRadius.circular(20),
-                    child: Column(children: accountActions),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _ProfileShortcut(
-                          key: const ValueKey('profile-daily-missions'),
-                          icon: Icons.calendar_month_rounded,
-                          label: l.dailyTitle,
-                          onTap: () => _openPage(const DailyMissionsScreen()),
-                        ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _ProfileShortcut(
-                          key: const ValueKey('profile-cosmetics'),
-                          icon: Icons.auto_awesome_rounded,
-                          label: l.cosmeticsTitle,
-                          onTap: () => _openPage(const CosmeticsScreen()),
-                        ),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < shortcuts.length; i += 4)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final item in shortcuts.skip(i).take(4))
+                                  Expanded(child: item),
+                              ],
+                            ),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Material(
-                    color: palette.surface,
-                    clipBehavior: Clip.antiAlias,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Column(children: activityActions),
+                    ),
                   ),
                 ],
               ),
@@ -547,41 +608,53 @@ class _LanguageTile extends StatelessWidget {
   }
 }
 
-class _ProfileShortcut extends StatelessWidget {
-  const _ProfileShortcut({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
+/// Level on the cover, where the themed badge would lose its contrast.
+class _LevelPill extends StatelessWidget {
+  const _LevelPill({required this.level});
+  final int level;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppPalette.of(context).surface,
-    borderRadius: BorderRadius.circular(18),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 23, color: AppColors.primary),
-            const SizedBox(height: 10),
-            Text(label, style: Theme.of(context).textTheme.labelLarge),
-          ],
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(
+      color: Colors.black26,
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.bolt_rounded, size: 13, color: AppColors.gold),
+        const SizedBox(width: 2),
+        Text(
+          AppLocalizations.of(context).homeFriendLevel(level),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
         ),
-      ),
+      ],
     ),
   );
 }
 
-class _AccountAction extends StatelessWidget {
-  const _AccountAction({
+/// Material chevrons do not mirror themselves in Arabic.
+class _ForwardChevron extends StatelessWidget {
+  const _ForwardChevron({required this.color});
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    Directionality.of(context) == TextDirection.rtl
+        ? Icons.chevron_left_rounded
+        : Icons.chevron_right_rounded,
+    size: 20,
+    color: color,
+  );
+}
+
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({
     super.key,
     required this.icon,
     required this.color,
@@ -596,29 +669,47 @@ class _AccountAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    return ListTile(
-      minTileHeight: 56,
-      leading: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: palette.light ? .15 : .24),
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Icon(
-          icon,
-          size: 19,
-          color: palette.light ? AppColors.heroFrom : color,
-        ),
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 11.5,
+        height: 1.25,
+        fontWeight: FontWeight.w600,
+        color: AppPalette.of(context).textPrimary,
       ),
-      title: Text(label, style: Theme.of(context).textTheme.titleSmall),
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        size: 20,
-        color: palette.textSecondary,
-      ),
+    );
+    return InkWell(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        child: Column(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color.lerp(color, Colors.white, .22)!, color],
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, size: 24, color: Colors.white),
+            ),
+            const SizedBox(height: 7),
+            // A single long word shrinks to fit; it must never split mid-word.
+            if (label.contains(' '))
+              text
+            else
+              FittedBox(fit: BoxFit.scaleDown, child: text),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -757,11 +848,7 @@ class _MenuGroup extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: AppPalette.of(context).textTertiary,
-                    ),
+                    _ForwardChevron(color: AppPalette.of(context).textTertiary),
                   ],
                 ),
                 onTap: items[i].$4 ?? () {},

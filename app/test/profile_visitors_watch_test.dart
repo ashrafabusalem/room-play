@@ -96,6 +96,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Watch game'), findsOneWidget);
+    // Clear of the see-through app bar and the pinned action bar.
+    await Scrollable.ensureVisible(
+      tester.element(find.text('Watch game')), alignment: .5);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Watch game'));
     await tester.pumpAndSettle();
     expect(joins, 1);

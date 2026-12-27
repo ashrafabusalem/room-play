@@ -93,7 +93,7 @@ class RoomController extends Controller
         abort_unless($seat->room_id === $room->id, 404);
         abort_if($seat->position === 1, 409, 'The host seat cannot be locked.');
         $locking = ! $seat->is_locked;
-        $seat->update(['is_locked' => $locking, 'user_id' => $locking ? null : $seat->user_id, 'mic_muted' => true]);
+        $seat->update(['is_locked' => $locking, 'reserved_for_user_id' => null, 'user_id' => $locking ? null : $seat->user_id, 'mic_muted' => true]);
         $this->audit($request, $locking ? 'room.seat_locked' : 'room.seat_unlocked', $room, ['position' => $seat->position]);
         $this->broadcast($room);
         return back()->with('success', $locking ? 'Seat locked.' : 'Seat unlocked.');

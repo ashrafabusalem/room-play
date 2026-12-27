@@ -323,9 +323,12 @@ class ProfileController extends Controller
             'bio' => $user->bio, 'avatar_url' => $user->avatarUrl(), 'avatar_frame' => $user->avatarFrame(), 'banner_url' => $user->bannerUrl(),
             'country_code' => $user->country_code,
             'joined_at' => $user->created_at?->toIso8601String(),
-            'followers_count' => $user->followers()->count(), 'following_count' => $user->following()->count(),
+            'followers_count' => $user->followers()->whereNull('users.blocked_at')->count(),
+            'following_count' => $user->following()->whereNull('users.blocked_at')->count(),
             'friends_count' => FriendRequest::where('status', 'accepted')
-                ->where(fn ($q) => $q->where('requester_id', $user->id)->orWhere('addressee_id', $user->id))->count(),
+                ->where(fn ($q) => $q->where('requester_id', $user->id)->orWhere('addressee_id', $user->id))
+                ->whereHas('requester', fn ($q) => $q->whereNull('blocked_at'))
+                ->whereHas('addressee', fn ($q) => $q->whereNull('blocked_at'))->count(),
             'is_me' => $viewer->is($user),
             'is_online' => $user->isVisiblyOnline() && !$this->blockedEitherWay($viewer, $user),
             'show_online_status' => $viewer->is($user) ? $user->show_online_status : null,
@@ -365,7 +368,8 @@ class ProfileController extends Controller
                     'requested_by_me' => $relationship->requested_by_id === $viewer->id,
                     'change_requested_by_me' => $relationship->change_requested_by_id === $viewer->id,
                     'partner' => ['id' => $partner->public_id, 'name' => $partner->name,
-                        'level' => $partner->level, 'avatar_url' => $partner->avatarUrl()],
+                        'level' => $partner->level, 'avatar_url' => $partner->avatarUrl(),
+                        'avatar_frame' => $partner->avatarFrame()],
                 ];
             })->values(),
         ];

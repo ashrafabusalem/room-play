@@ -1372,6 +1372,79 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String roomLevelTitle(int level) {
+    return 'Room level $level';
+  }
+
+  @override
+  String roomLevelProgress(int gold, int level) {
+    return '$gold more Gold to level $level';
+  }
+
+  @override
+  String get roomLevelMax => 'This room is at the highest level';
+
+  @override
+  String get roomLevelHelp =>
+      'The room levels up when people send gifts to each other in it.';
+
+  @override
+  String get roomMention => 'Mention';
+
+  @override
+  String roomCardGiftCount(int count) {
+    return '$count gifts';
+  }
+
+  @override
+  String get roomSeatReserved => 'Reserved';
+
+  @override
+  String roomSeatReservedFor(String name) {
+    return 'Reserved for $name';
+  }
+
+  @override
+  String get roomLeaveSeatKeepBody =>
+      'You can leave it open for anyone, or lock it so it stays reserved for you.';
+
+  @override
+  String get roomLeaveSeatOpen => 'Leave it open';
+
+  @override
+  String get roomLeaveSeatReserve => 'Reserve for me';
+
+  @override
+  String get roomEffectSettings => 'Effect settings';
+
+  @override
+  String get roomEffectGifts => 'Gift effects';
+
+  @override
+  String get roomEffectEntrances => 'Entrance effects';
+
+  @override
+  String get roomEffectBanners => 'Gift banners';
+
+  @override
+  String get roomEffectMusic => 'Room music sound';
+
+  @override
+  String get roomEffectSettingsHelp =>
+      'These only change what you see and hear.';
+
+  @override
+  String get roomToolsTitle => 'Room tools';
+
+  @override
+  String roomBannerGift(String gift, String recipient) {
+    return 'sent $gift to $recipient';
+  }
+
+  @override
+  String get roomBannerEffect => 'lit up the room';
+
+  @override
   String get roomControlGame => 'Game';
 
   @override
@@ -1825,6 +1898,34 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get privacyUnblockBody =>
       'They will be able to find and contact you again based on your privacy settings.';
+
+  @override
+  String get profileActionFailed => 'Couldn\'t do that. Please try again.';
+
+  @override
+  String get profileMessagesClosed =>
+      'This user isn\'t accepting your messages.';
+
+  @override
+  String profileBlockTitle(String name) {
+    return 'Block $name?';
+  }
+
+  @override
+  String get profileBlockBody =>
+      'You\'ll be removed from each other\'s friends, followers and connections, and they won\'t be able to contact you.';
+
+  @override
+  String get profileShowMore => 'Show more';
+
+  @override
+  String socialRemoveFriendTitle(String name) {
+    return 'Remove $name from friends?';
+  }
+
+  @override
+  String get socialRemoveFriendBody =>
+      'To be friends again, you\'ll need to send a new request.';
 
   @override
   String get profileReport => 'Report user';

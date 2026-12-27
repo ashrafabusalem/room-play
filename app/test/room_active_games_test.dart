@@ -85,7 +85,9 @@ void main() {
         await tester.pumpAndSettle();
         final l = AppLocalizations.of(tester.element(find.byType(RoomScreen)));
         expect(find.byKey(const ValueKey('room-active-games')), findsNothing);
-        await tester.tap(find.text(l.roomControlGame));
+        await tester.tap(find.byKey(const ValueKey('room-tools-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('room-game-button')));
         await tester.pumpAndSettle();
         expect(find.text(l.roomActiveGamesTitle), findsOneWidget);
         expect(find.byKey(const ValueKey('room-active-games')), findsOneWidget);

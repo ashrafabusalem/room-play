@@ -22,7 +22,12 @@ class AvatarCircle extends StatelessWidget {
     this.ringColor,
     this.ringWidth = 2,
     this.showPresence = false,
+    this.shape,
   });
+
+  /// Replaces the circle, for example with an arch. The round frames and rings
+  /// do not fit another shape, so they are left off.
+  final BorderRadius? shape;
 
   final AppUser user;
   final double size;
@@ -36,7 +41,8 @@ class AvatarCircle extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        shape: shape == null ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: shape,
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -64,6 +70,8 @@ class AvatarCircle extends StatelessWidget {
               ),
             ),
     );
+
+    if (shape != null) return avatar;
 
     final framed = ValueListenableBuilder(
       valueListenable: CosmeticFrames.changes,

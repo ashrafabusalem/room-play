@@ -181,17 +181,13 @@ void main() {
           final chatBeforeMusic = t
               .getSize(find.byKey(const ValueKey('room-chat-panel')))
               .height;
-          for (final panel in [l.roomControlMore, l.roomCelebrationsTitle]) {
+          for (final panel in [l.roomControlMore, l.giftSendTitle]) {
             final composer = t.widget<TextField>(
               find.byKey(const ValueKey('room-chat-composer')),
             );
             composer.focusNode!.requestFocus();
             await t.pump();
-            await t.tap(
-              panel == l.roomControlMore
-                  ? find.byTooltip(panel)
-                  : find.text(panel),
-            );
+            await t.tap(find.byTooltip(panel));
             await t.pumpAndSettle();
             t.view.viewInsets = const FakeViewPadding(bottom: 300);
             await t.pumpAndSettle();
@@ -216,6 +212,8 @@ void main() {
             t.view.viewInsets = FakeViewPadding.zero;
             await t.pumpAndSettle();
           }
+          await t.tap(find.byKey(const ValueKey('room-tools-button')));
+          await t.pumpAndSettle();
           await t.tap(find.byKey(const ValueKey('room-music-button')));
           await t.pumpAndSettle();
           expect(find.text(l.roomMusicTitle), findsOneWidget);
