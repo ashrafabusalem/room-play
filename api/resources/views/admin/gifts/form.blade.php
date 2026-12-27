@@ -5,7 +5,7 @@
 <label class="block"><span class="admin-label">Full-screen animation / حركة الهدية</span>
 <select class="admin-input" name="animation">
 <option value="">Standard / عادية</option>
-@foreach(['dragon'=>'Dragon / التنين','lion'=>'Lion / الأسد','whale'=>'Whale / الحوت','monkey'=>'Monkey / القرد'] as $key=>$title)
+@foreach(['dragon'=>'Dragon / التنين','lion'=>'Lion / الأسد','whale'=>'Whale / الحوت','monkey'=>'Monkey / القرد','tiger'=>'White Tiger / النمر الأبيض'] as $key=>$title)
 <option value="{{ $key }}" @selected(old('animation',$gift->animation)===$key)>{{ $title }}</option>
 @endforeach
 </select></label>
