@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_palette.dart';
@@ -81,10 +83,12 @@ class _RoomProfilePanelState extends State<RoomProfilePanel> {
       0.0,
       media.size.height,
     );
-    final height = (media.size.height * (page.compact ? .64 : .90)).clamp(
-      0.0,
-      available,
-    );
+    // Short phones need a little more than 40% to show the main buttons.
+    final height =
+        (page.compact
+                ? math.max(media.size.height * .40, 330.0)
+                : media.size.height * .90)
+            .clamp(0.0, available);
     return PopScope<String>(
       canPop: !_canGoBack,
       onPopInvokedWithResult: (didPop, _) {
@@ -104,14 +108,6 @@ class _RoomProfilePanelState extends State<RoomProfilePanel> {
           ),
           child: Column(
             children: [
-              if (page.compact)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: CloseButton(
-                    key: const ValueKey('room-profile-close'),
-                    onPressed: widget.onClose,
-                  ),
-                ),
               Expanded(
                 child: IndexedStack(
                   index: _pages.length - 1,

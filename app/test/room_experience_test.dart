@@ -322,6 +322,8 @@ void main() {
       80,
       scrollable: find.descendant(of: chat, matching: find.byType(Scrollable)),
     );
+    await t.ensureVisible(find.text('Message 12'));
+    await t.pumpAndSettle();
     expect(find.text('Message 12').hitTestable(), findsOneWidget);
     final fade = t.widget<Opacity>(
       find

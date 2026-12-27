@@ -9,8 +9,8 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../widgets/avatar.dart';
 import '../../widgets/common.dart';
 
-/// Opens when someone in the room is tapped. Pops with the chosen action; the
-/// room carries it out.
+/// What can be done with someone in the room, shown when they are tapped. Pops
+/// with the chosen action; the room carries it out.
 class RoomMemberCard extends StatelessWidget {
   const RoomMemberCard({
     super.key,
@@ -20,6 +20,10 @@ class RoomMemberCard extends StatelessWidget {
     required this.canManage,
     required this.canSetRole,
     required this.canInviteToSeat,
+    required this.canMute,
+    required this.canRemoveFromSeat,
+    this.isMe = false,
+    this.micOn = false,
   });
 
   final AppUser user;
@@ -30,290 +34,227 @@ class RoomMemberCard extends StatelessWidget {
   final bool canManage;
   final bool canSetRole;
   final bool canInviteToSeat;
+  final bool canMute;
+  final bool canRemoveFromSeat;
+
+  /// My own seat: the choices are my microphone and leaving.
+  final bool isMe;
+  final bool micOn;
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<SocialProfile?>(
-    future: profile,
-    builder: (context, snapshot) => _card(
-      context,
-      snapshot.data,
-      snapshot.connectionState == ConnectionState.done,
-    ),
-  );
-
-  Widget _card(BuildContext context, SocialProfile? person, bool loaded) {
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     void choose(String action) => Navigator.pop(context, action);
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        key: const ValueKey('room-member-actions'),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _header(context, l),
+            const SizedBox(height: 12),
+            _Option(
+              key: const ValueKey('room-member-profile'),
+              icon: Icons.person_outline_rounded,
+              label: l.roomViewProfile,
+              onTap: () => choose('profile'),
+            ),
+            if (canGift)
+              _Option(
+                key: const ValueKey('room-member-gift'),
+                icon: Icons.card_giftcard_rounded,
+                label: l.giftSendTitle,
+                color: const Color(0xFFFF5FA8),
+                onTap: () => choose('gift'),
+              ),
+            if (isMe) ...[
+              _Option(
+                key: const ValueKey('room-member-my-mic'),
+                icon: micOn ? Icons.mic_off_rounded : Icons.mic_rounded,
+                label: micOn ? l.roomCloseMicrophone : l.roomOpenMicrophone,
+                onTap: () => choose('my-mic'),
+              ),
+              _Option(
+                key: const ValueKey('room-member-leave-seat'),
+                icon: Icons.event_seat_outlined,
+                label: l.roomLeaveSeat,
+                color: AppColors.danger,
+                onTap: () => choose('leave-seat'),
+              ),
+            ],
+            if (canMute)
+              _Option(
+                key: const ValueKey('room-member-mute'),
+                icon: Icons.mic_off_rounded,
+                label: l.roomCloseMicrophone,
+                onTap: () => choose('mute'),
+              ),
+            if (canRemoveFromSeat)
+              _Option(
+                key: const ValueKey('room-member-unseat'),
+                icon: Icons.event_seat_outlined,
+                label: l.roomRemoveFromSeat,
+                color: AppColors.danger,
+                onTap: () => choose('seat-remove'),
+              ),
+            if (!isMe) ...[
+              const SizedBox(height: 10),
+              FutureBuilder<SocialProfile?>(
+                future: profile,
+                builder: (context, snapshot) => _more(l, snapshot.data, choose),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, AppLocalizations l) {
+    final secondary = AppPalette.of(context).textSecondary;
+    return Row(
+      children: [
+        AvatarCircle(user: user, size: 46),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                user.name,
+                textDirection: directionOf(user.name),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: user.id));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(l.profileIdCopied)));
+                  }
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          l.searchUserId(user.id),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 13, color: secondary),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Icon(Icons.copy_rounded, size: 13, color: secondary),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        LevelBadge(level: user.level),
+      ],
+    );
+  }
+
+  /// Smaller choices that are used less often.
+  Widget _more(
+    AppLocalizations l,
+    SocialProfile? person,
+    ValueChanged<String> choose,
+  ) {
     final available = person != null && !person.isBlocked && !person.blockedBy;
     final friendship = person?.friendshipStatus;
-    final gifts =
-        person?.gifts.fold<int>(0, (sum, gift) => sum + gift.receivedCount) ??
-        0;
-    return Stack(
-      alignment: Alignment.topCenter,
+    final askedMe = person?.friendRequestDirection == 'received';
+    return Column(
       children: [
-        Container(
-          key: const ValueKey('room-member-actions'),
-          width: double.infinity,
-          margin: const EdgeInsets.only(top: 44),
-          decoration: BoxDecoration(
-            color: AppPalette.of(context).bgElevated,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 54, 18, 14),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    user.name,
-                    textDirection: directionOf(user.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () async {
-                      await Clipboard.setData(ClipboardData(text: user.id));
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l.profileIdCopied)),
-                        );
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            l.searchUserId(user.id),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppPalette.of(context).textSecondary,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Icon(
-                            Icons.copy_rounded,
-                            size: 13,
-                            color: AppPalette.of(context).textSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: _Plate(
-                          icon: Icons.military_tech_rounded,
-                          label: l.homeFriendLevel(user.level),
-                          colors: const [Color(0xFF5B2BE0), Color(0xFF8A5BFF)],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: _Plate(
-                          icon: Icons.card_giftcard_rounded,
-                          label: l.roomCardGiftCount(gifts),
-                          colors: const [Color(0xFFD5267F), Color(0xFFFF5FA8)],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      if (canGift)
-                        Expanded(
-                          child: FilledButton.icon(
-                            key: const ValueKey('room-member-gift'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFFE8437F),
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(0, 48),
-                              shape: const StadiumBorder(),
-                            ),
-                            onPressed: () => choose('gift'),
-                            icon: const Icon(Icons.card_giftcard_rounded),
-                            label: Text(
-                              l.giftSendTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                      else
-                        const Spacer(),
-                      if (available) ...[
-                        const SizedBox(width: 8),
-                        _Round(
-                          key: const ValueKey('room-member-add-friend'),
-                          icon: switch (friendship) {
-                            'accepted' => Icons.how_to_reg_rounded,
-                            'pending' => Icons.schedule_rounded,
-                            _ => Icons.person_add_alt_1_rounded,
-                          },
-                          label: switch (friendship) {
-                            'accepted' => l.socialAlreadyFriends,
-                            'pending' =>
-                              person.friendRequestDirection == 'received'
-                                  ? l.socialRequestReceived
-                                  : l.socialRequestPending,
-                            _ => l.socialAddFriend,
-                          },
-                          color: AppColors.success,
-                          // Someone who asked first is answered on the profile.
-                          onPressed: friendship == 'accepted'
-                              ? null
-                              : friendship == 'pending'
-                              ? person.friendRequestDirection == 'received'
-                                    ? () => choose('profile')
-                                    : null
-                              : () => choose('friend'),
-                        ),
-                      ],
-                      const SizedBox(width: 8),
-                      _Round(
-                        key: const ValueKey('room-member-mention'),
-                        icon: Icons.alternate_email_rounded,
-                        label: l.roomMention,
-                        onPressed: () => choose('mention'),
-                      ),
-                      const SizedBox(width: 8),
-                      _Round(
-                        key: const ValueKey('room-member-profile'),
-                        icon: Icons.person_outline_rounded,
-                        label: l.roomViewProfile,
-                        onPressed: () => choose('profile'),
-                      ),
-                    ],
-                  ),
-                  if (canManage) ...[
-                    const SizedBox(height: 14),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (canSetRole)
-                          _Manage(
-                            key: const ValueKey('room-member-role'),
-                            icon: Icons.shield_outlined,
-                            label: user.isModerator
-                                ? l.roomRemoveModerator
-                                : l.roomMakeModerator,
-                            onTap: () => choose('moderator'),
-                          ),
-                        if (canInviteToSeat)
-                          _Manage(
-                            key: const ValueKey('room-member-seat'),
-                            icon: Icons.event_seat_outlined,
-                            label: l.roomInviteToSpeak,
-                            onTap: () => choose('invite-speaker'),
-                          ),
-                        _Manage(
-                          key: const ValueKey('room-member-membership'),
-                          icon: Icons.group_add_outlined,
-                          label: l.roomInviteMembership,
-                          onTap: () => choose('group-member'),
-                        ),
-                        _Manage(
-                          key: const ValueKey('room-member-remove'),
-                          icon: Icons.logout_rounded,
-                          label: l.roomRemoveMember,
-                          color: AppColors.danger,
-                          onTap: () => choose('remove'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (available)
+              _Small(
+                key: const ValueKey('room-member-add-friend'),
+                icon: switch (friendship) {
+                  'accepted' => Icons.how_to_reg_rounded,
+                  'pending' => Icons.schedule_rounded,
+                  _ => Icons.person_add_alt_1_rounded,
+                },
+                label: switch (friendship) {
+                  'accepted' => l.socialAlreadyFriends,
+                  'pending' =>
+                    askedMe ? l.socialRequestReceived : l.socialRequestPending,
+                  _ => l.socialAddFriend,
+                },
+                color: AppColors.success,
+                // Someone who asked first is answered on the profile.
+                onTap: switch (friendship) {
+                  'accepted' => null,
+                  'pending' => askedMe ? () => choose('profile') : null,
+                  _ => () => choose('friend'),
+                },
               ),
+            _Small(
+              key: const ValueKey('room-member-mention'),
+              icon: Icons.alternate_email_rounded,
+              label: l.roomMention,
+              onTap: () => choose('mention'),
             ),
-          ),
+            if (canInviteToSeat)
+              _Small(
+                key: const ValueKey('room-member-seat'),
+                icon: Icons.event_seat_outlined,
+                label: l.roomInviteToSpeak,
+                onTap: () => choose('invite-speaker'),
+              ),
+          ],
         ),
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white,
+        if (canManage)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (canSetRole)
+                _Small(
+                  key: const ValueKey('room-member-role'),
+                  icon: Icons.shield_outlined,
+                  label: user.isModerator
+                      ? l.roomRemoveModerator
+                      : l.roomMakeModerator,
+                  onTap: () => choose('moderator'),
+                ),
+              _Small(
+                key: const ValueKey('room-member-membership'),
+                icon: Icons.group_add_outlined,
+                label: l.roomInviteMembership,
+                onTap: () => choose('group-member'),
+              ),
+              _Small(
+                key: const ValueKey('room-member-remove'),
+                icon: Icons.logout_rounded,
+                label: l.roomRemoveMember,
+                color: AppColors.danger,
+                onTap: () => choose('remove'),
+              ),
+            ],
           ),
-          child: AvatarCircle(user: user, size: 84),
-        ),
       ],
     );
   }
 }
 
-class _Plate extends StatelessWidget {
-  const _Plate({required this.icon, required this.label, required this.colors});
-
-  final IconData icon;
-  final String label;
-  final List<Color> colors;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 122),
-    height: 42,
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    decoration: BoxDecoration(
-      gradient: LinearGradient(colors: colors),
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: AppColors.gold.withValues(alpha: .7)),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 20, color: Colors.white),
-        const SizedBox(width: 7),
-        Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Round extends IconButton {
-  _Round({
-    super.key,
-    required IconData icon,
-    required String label,
-    required super.onPressed,
-    Color color = Colors.white,
-  }) : super(
-         tooltip: label,
-         icon: Icon(icon, size: 23),
-         style: IconButton.styleFrom(
-           fixedSize: const Size(48, 48),
-           foregroundColor: color,
-           backgroundColor: Colors.white10,
-           disabledBackgroundColor: Colors.white10,
-           disabledForegroundColor: Colors.white38,
-         ),
-       );
-}
-
-class _Manage extends StatelessWidget {
-  const _Manage({
+class _Option extends StatelessWidget {
+  const _Option({
     super.key,
     required this.icon,
     required this.label,
@@ -327,8 +268,43 @@ class _Manage extends StatelessWidget {
   final Color? color;
 
   @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Material(
+      color: AppPalette.of(context).surfaceHigh,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        minTileHeight: 50,
+        leading: Icon(icon, color: color),
+        title: Text(
+          label,
+          style: TextStyle(fontWeight: FontWeight.w600, color: color),
+        ),
+        onTap: onTap,
+      ),
+    ),
+  );
+}
+
+class _Small extends StatelessWidget {
+  const _Small({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Color? color;
+
+  @override
   Widget build(BuildContext context) {
-    final tint = color ?? AppPalette.of(context).textSecondary;
+    final base = color ?? AppPalette.of(context).textSecondary;
+    final tint = onTap == null ? base.withValues(alpha: .45) : base;
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(12),

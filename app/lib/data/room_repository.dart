@@ -271,6 +271,8 @@ class RoomRepository {
       body: {'locked': locked},
     ),
   );
+  Future<Room> removeFromSeat(String id, String userId) =>
+      _room(_api.delete('/rooms/$id/members/$userId/seat'));
   Future<Room> removeMember(
     String id,
     String userId, {

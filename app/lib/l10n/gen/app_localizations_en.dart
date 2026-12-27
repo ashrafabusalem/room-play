@@ -1036,6 +1036,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomViewProfile => 'View profile';
 
   @override
+  String get roomRemoveFromSeat => 'Remove from seat';
+
+  @override
+  String get roomCloseMicrophone => 'Close microphone';
+
+  @override
+  String get roomOpenMicrophone => 'Open microphone';
+
+  @override
   String get roomRemoveMember => 'Remove from room';
 
   @override

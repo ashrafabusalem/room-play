@@ -127,6 +127,8 @@ void main() {
       );
       await t.tap(find.byKey(const ValueKey('room-seat-1')));
       await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('room-member-leave-seat')));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('room-leave-seat-open')));
       await t.pumpAndSettle();
       expect(server.seated, isFalse);
@@ -151,6 +153,8 @@ void main() {
         fixture: PolishRoomServer(),
       );
       await t.tap(find.byKey(const ValueKey('room-seat-1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('room-member-leave-seat')));
       await t.pumpAndSettle();
       final reserve = find.byKey(const ValueKey('room-leave-seat-reserve'));
       expect(reserve, manager ? findsOneWidget : findsNothing);

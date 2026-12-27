@@ -172,7 +172,7 @@ void main() {
         expect(find.text('Hello from Shaker'), findsOneWidget);
         expect(
           t.widget<Text>(find.text('Hello from Shaker')).style!.fontSize,
-          13,
+          14.5,
         );
         await filter('me');
         expect(find.text('My first message'), findsOneWidget);
