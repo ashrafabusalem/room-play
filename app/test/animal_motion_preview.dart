@@ -18,7 +18,7 @@ void main() {
       codec.dispose();
       final gif = img.GifEncoder(dither: img.DitherKernel.none);
       const size = Size(288, 608);
-      for (int i = 0; i < 180; i++) {
+      for (int i = 0; i < 60 * AnimalGift.values.length; i++) {
         final recorder = ui.PictureRecorder();
         final c = Canvas(recorder);
         c.drawColor(const Color(0xff14172b), BlendMode.src);

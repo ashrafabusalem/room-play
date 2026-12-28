@@ -119,12 +119,22 @@ flutter:
     - assets/brand/
     - assets/home/
     - assets/room_backgrounds/
-    - assets/gifts/dragon_turn_front_3d_v2.png
     - assets/gifts/wildlife.png
     - assets/gifts/tiger.webp
     - assets/gifts/tiger_still.webp
     - assets/gifts/tiger_icon.webp
-    - assets/gifts/dragon_camera_fire_v1.png
+    - assets/gifts/panther.webp
+    - assets/gifts/panther_still.webp
+    - assets/gifts/panther_icon.webp
+    - assets/gifts/eagle.webp
+    - assets/gifts/eagle_still.webp
+    - assets/gifts/eagle_icon.webp
+    - assets/gifts/lion.webp
+    - assets/gifts/lion_still.webp
+    - assets/gifts/lion_icon.webp
+    - assets/gifts/dragon.webp
+    - assets/gifts/dragon_still.webp
+    - assets/gifts/dragon_icon.webp
 
   # To add assets to your application, add an assets section, like this:
   # assets:

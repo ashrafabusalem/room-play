@@ -10,7 +10,6 @@ import 'package:room_play/core/api/api_client.dart';
 import 'package:room_play/core/theme/app_theme.dart';
 import 'package:room_play/features/auth/auth_controller.dart';
 import 'package:room_play/features/profile/public_profile_screen.dart';
-import 'package:room_play/features/rooms/room_dragon_painter.dart';
 import 'package:room_play/l10n/gen/app_localizations.dart';
 
 void main() {
@@ -31,26 +30,6 @@ void main() {
     await (FontLoader(
       'MaterialIcons',
     )..addFont(Future.value(ByteData.sublistView(icons)))).load();
-  });
-  testWidgets('dragon artwork preview', (t) async {
-    t.view.physicalSize = const Size(390, 844);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    await t.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        home: Scaffold(
-          body: CustomPaint(
-            painter: const RoomDragonPainter(.4),
-            child: const SizedBox.expand(),
-          ),
-        ),
-      ),
-    );
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('../../outputs/room-dragon-preview.png'),
-    );
   });
   for (final lang in ['en', 'ar']) {
     testWidgets('compact room profile preview $lang', (t) async {

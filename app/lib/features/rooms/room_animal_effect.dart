@@ -7,12 +7,10 @@ import '../../core/theme/app_colors.dart';
 import '../../widgets/game_motion.dart';
 
 enum AnimalGift {
-  lion,
   whale,
   monkey;
 
   static AnimalGift? parse(String? key) => switch (key) {
-    'lion' => lion,
     'whale' => whale,
     'monkey' => monkey,
     _ => null,
@@ -21,7 +19,6 @@ enum AnimalGift {
   // the empty space below the middle whale.
   Rect cell(int pose) {
     final bounds = switch (this) {
-      lion => [(1, 0, 412, 413), (422, 0, 827, 413), (839, 0, 1254, 413)],
       whale => [
         (0, 420, 400, 819),
         (410, 429, 836, 760),
@@ -152,16 +149,12 @@ class AnimalPainter extends CustomPainter {
   void paint(Canvas c, Size s) {
     if (s.isEmpty) return;
     final w = s.width, h = s.height, d = s.shortestSide;
-    final lion = animal == AnimalGift.lion, whale = animal == AnimalGift.whale;
-    final color = lion
-        ? AppColors.gold
-        : whale
-        ? AppColors.accent
-        : AppColors.success;
+    final whale = animal == AnimalGift.whale;
+    final color = whale ? AppColors.accent : AppColors.success;
     if (thumb || still) {
       drawPose(
         c,
-        lion ? 2 : 1,
+        1,
         Offset(w * .5, h * (thumb ? .5 : .44)),
         d * (thumb ? 1 : .85),
         0,
@@ -189,31 +182,9 @@ class AnimalPainter extends CustomPainter {
     );
     final u = ((t - .05) / .74).clamp(0.0, 1.0);
     final jump = 4 * u * (1 - u);
-    final entry = Curves.easeOutCubic.transform((t / .25).clamp(0.0, 1.0));
     late Offset center;
     late double turn, scale, a, b;
-    if (lion) {
-      final roar = ease(.32, .43);
-      center = Offset(
-        w * (.5 + .007 * math.sin(132 * t) * roar * (1 - ease(.44, .61))),
-        h * (.54 - .09 * entry + .018 * roar),
-      );
-      turn = -.07 * (1 - entry);
-      scale = .55 + .38 * entry + .18 * roar;
-      a = ease(.235, .30);
-      b = ease(.34, .39);
-      for (int i = 0; i < 3; i++) {
-        final p = ((t - .36 - .075 * i) / .31).clamp(0.0, 1.0);
-        c.drawCircle(
-          center,
-          d * (.25 + p * .88),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 8 * (1 - p)
-            ..color = color.withValues(alpha: .62 * math.sin(p * math.pi)),
-        );
-      }
-    } else if (whale) {
+    if (whale) {
       center = Offset(w * (.16 + .68 * u), h * (.85 - .49 * jump));
       scale = .69 + .24 * jump;
       // Match the angle of travel across the three breach poses.
@@ -285,7 +256,7 @@ class AnimalPainter extends CustomPainter {
       final seed = (i * .618034) % 1;
       final phase = whale
           ? (t - (i.isEven ? .052 : .65) - seed * .09) / .34
-          : (t - (lion ? .34 : .16) - seed * .17) / .57;
+          : (t - .16 - seed * .17) / .57;
       if (phase <= 0 || phase >= 1) continue;
       final angle = i * 2.4 + math.sin(i * 3.73) * 2.1;
       final alpha = math.sin(phase * math.pi);
@@ -298,15 +269,6 @@ class AnimalPainter extends CustomPainter {
           h * (.75 - phase * (1.1 + seed * .43) + phase * phase * 1.65),
         );
         c.drawCircle(pos, 1 + seed * 4, paint);
-      } else if (lion) {
-        final pos =
-            center +
-            Offset.fromDirection(angle, d * (.21 + phase * (.45 + seed)));
-        c.drawLine(
-          pos,
-          pos + Offset.fromDirection(angle, 3 + seed * 17),
-          paint..strokeWidth = 1 + seed * 2,
-        );
       } else {
         final pos = Offset(
           w * (.5 + math.cos(angle) * phase * .85),
