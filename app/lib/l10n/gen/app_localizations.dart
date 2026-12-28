@@ -2617,6 +2617,12 @@ abstract class AppLocalizations {
   /// **'Gift effects'**
   String get roomEffectGifts;
 
+  /// No description provided for @roomEffectSounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift sounds'**
+  String get roomEffectSounds;
+
   /// No description provided for @roomEffectEntrances.
   ///
   /// In en, this message translates to:

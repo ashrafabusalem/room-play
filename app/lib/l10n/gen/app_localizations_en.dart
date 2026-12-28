@@ -1430,6 +1430,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomEffectGifts => 'Gift effects';
 
   @override
+  String get roomEffectSounds => 'Gift sounds';
+
+  @override
   String get roomEffectEntrances => 'Entrance effects';
 
   @override

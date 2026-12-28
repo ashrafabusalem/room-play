@@ -135,6 +135,11 @@ flutter:
     - assets/gifts/dragon.webp
     - assets/gifts/dragon_still.webp
     - assets/gifts/dragon_icon.webp
+    - assets/gifts/tiger.m4a
+    - assets/gifts/panther.m4a
+    - assets/gifts/eagle.m4a
+    - assets/gifts/lion.m4a
+    - assets/gifts/dragon.m4a
 
   # To add assets to your application, add an assets section, like this:
   # assets:

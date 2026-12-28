@@ -60,6 +60,7 @@ import 'room_bottom_bar.dart';
 import 'room_chat_filters.dart';
 import 'room_effect_settings.dart';
 import 'room_gift_banner.dart';
+import 'room_gift_sound.dart';
 import 'room_video_gift.dart';
 import 'room_level.dart';
 import 'room_member_card.dart';
@@ -4176,14 +4177,35 @@ class _GiftCelebrationState extends State<_GiftCelebration>
   @override
   void initState() {
     super.initState();
-    if (VideoGift.parse(widget.gift?.animation) == null) return;
+    final video = VideoGift.parse(widget.gift?.animation);
+    if (video == null) return;
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed) widget.onClipEnd();
     });
+    final settings = RoomEffectSettings.instance;
+    final app = WidgetsBinding.instance.lifecycleState;
+    if (settings.gifts &&
+        settings.sounds &&
+        !roomBubbleRouteObserver.isGameVisible &&
+        (app == null || app == AppLifecycleState.resumed)) {
+      _sound = RoomGiftSound(video);
+      unawaited(_sound!.start());
+    }
+    settings.addListener(_silence);
   }
 
-  void _hold(bool waiting) =>
-      waiting ? _controller.stop() : _controller.forward();
+  RoomGiftSound? _sound;
+
+  /// Someone who turns the sound off means now, not from the next gift on.
+  void _silence() {
+    final settings = RoomEffectSettings.instance;
+    if (!settings.gifts || !settings.sounds) _sound?.stop();
+  }
+
+  void _hold(bool waiting) {
+    waiting ? _controller.stop() : _controller.forward();
+    _sound?.hold(waiting);
+  }
 
   static const _particles = <(double, double, double)>[
     (-.88, -.72, 30),
@@ -4215,6 +4237,8 @@ class _GiftCelebrationState extends State<_GiftCelebration>
 
   @override
   void dispose() {
+    RoomEffectSettings.instance.removeListener(_silence);
+    _sound?.stop();
     _controller.dispose();
     super.dispose();
   }

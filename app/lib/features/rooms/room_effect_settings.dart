@@ -12,12 +12,13 @@ class RoomEffectSettings extends ChangeNotifier {
   RoomEffectSettings._();
 
   static final instance = RoomEffectSettings._();
-  static const keys = ['gifts', 'entrances', 'banners', 'music'];
+  static const keys = ['gifts', 'sounds', 'entrances', 'banners', 'music'];
 
   final _off = <String>{};
 
   bool isOn(String key) => !_off.contains(key);
   bool get gifts => isOn('gifts');
+  bool get sounds => isOn('sounds');
   bool get entrances => isOn('entrances');
   bool get banners => isOn('banners');
   bool get music => isOn('music');
@@ -72,6 +73,7 @@ Future<void> showRoomEffectSettings(BuildContext context) =>
                 const SizedBox(height: 8),
                 for (final (key, label) in [
                   ('gifts', l.roomEffectGifts),
+                  ('sounds', l.roomEffectSounds),
                   ('entrances', l.roomEffectEntrances),
                   ('banners', l.roomEffectBanners),
                   ('music', l.roomEffectMusic),
