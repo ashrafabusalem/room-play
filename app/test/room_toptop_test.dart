@@ -10,6 +10,7 @@ import 'package:room_play/features/rooms/room_screen.dart';
 import 'package:room_play/l10n/gen/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dragon_gift_test.dart' show flushDragonFrame;
 import 'room_polish_test.dart' show PolishRoomServer, openPolishedRoom;
 
 class _GiftServer extends PolishRoomServer {
@@ -68,10 +69,16 @@ void main() {
     expect(whale, findsNothing);
     expect(banner, findsOneWidget);
     expect(find.text('sent Lion to Me'), findsOneWidget);
-    await t.pump(const Duration(seconds: 2));
-    expect(lion, findsOneWidget);
-    await t.pump(const Duration(seconds: 2));
-    await t.pump(const Duration(milliseconds: 500));
+    // The clip decodes in real time, so let it keep up with the test's clock.
+    var played = 0;
+    while (played < 8000 && lion.evaluate().isNotEmpty) {
+      expect(whale, findsNothing);
+      await flushDragonFrame(t);
+      await t.pump(const Duration(milliseconds: 100));
+      played += 100;
+    }
+    await t.pump();
+    expect(played, greaterThan(3500), reason: 'the lion was cut off');
     expect(lion, findsNothing);
     expect(whale, findsOneWidget);
     await t.pump(const Duration(seconds: 5));

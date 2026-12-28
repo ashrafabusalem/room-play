@@ -22,7 +22,7 @@ void main() {
           await flushDragonFrame(t);
           final effect = find.byKey(ValueKey('room-${gift.name}-animation'));
           expect(effect, findsOneWidget);
-          await t.pump(const Duration(seconds: 5));
+          await t.pump(gift.duration + const Duration(seconds: 1));
           expect(effect, findsNothing);
           await t.tap(find.byKey(const ValueKey('room-open-gifts')));
           await t.pumpAndSettle();
@@ -92,5 +92,49 @@ void main() {
         },
       );
     }
+  }
+
+  for (final verySlow in [false, true]) {
+    testWidgets(
+      'a ${verySlow ? 'very slow phone skips to the ending' : 'slow phone holds the gift until the clip catches up'}',
+      (t) async {
+        final patience = VideoGiftEffectState.patience;
+        addTearDown(() => VideoGiftEffectState.patience = patience);
+        if (verySlow) VideoGiftEffectState.patience = Duration.zero;
+        final waits = <bool>[];
+        Future<void> at(double progress) => t.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: VideoGiftEffect(
+              gift: VideoGift.tiger,
+              progress: progress,
+              onWaiting: waits.add,
+            ),
+          ),
+        );
+        await at(0);
+        final state = t.state<VideoGiftEffectState>(
+          find.byType(VideoGiftEffect),
+        );
+        Future<void> until(bool Function() done) async {
+          for (var i = 0; i < 1500 && !done(); i++) {
+            await t.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)),
+            );
+            await t.pump();
+          }
+        }
+
+        await until(() => state.shownFrame >= 0);
+        expect(waits, isEmpty);
+        await at(.3);
+        expect(waits, [true]);
+        await until(() => waits.length == 2);
+        expect(waits, [true, false]);
+        expect(state.shownFrame, verySlow ? 96 : 29);
+        await t.pumpWidget(const SizedBox());
+        expect(t.takeException(), isNull);
+      },
+    );
   }
 }

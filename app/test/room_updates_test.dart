@@ -13,7 +13,6 @@ import 'package:room_play/data/room_repository.dart';
 import 'package:room_play/features/auth/auth_controller.dart';
 import 'package:room_play/features/profile/public_profile_screen.dart';
 import 'package:room_play/features/rooms/room_screen.dart';
-import 'package:room_play/features/rooms/room_dragon_painter.dart';
 import 'package:room_play/features/rooms/room_membership_invitation_dialog.dart';
 import 'package:room_play/l10n/gen/app_localizations.dart';
 import 'package:room_play/main.dart';
@@ -502,23 +501,4 @@ void main() {
       },
     );
   }
-
-  testWidgets(
-    'dragon flight paints entry, flight, fire and exit without errors',
-    (t) async {
-      for (final progress in [0.0, .15, .35, .6, .85, 1.0]) {
-        await t.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: CustomPaint(
-                painter: RoomDragonPainter(progress),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-        );
-        expect(t.takeException(), isNull);
-      }
-    },
-  );
 }

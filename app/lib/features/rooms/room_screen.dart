@@ -44,7 +44,6 @@ import 'room_music_sheet.dart';
 import 'room_background_picker.dart';
 import 'room_spectacle.dart';
 import 'room_effect_painter.dart';
-import 'room_dragon_effect.dart';
 import 'room_animal_effect.dart';
 import 'room_invite_sheet.dart';
 import 'room_active_games.dart';
@@ -167,7 +166,7 @@ class _RoomViewState extends State<_RoomView>
   RoomRepository? _rooms;
   RoomRealtime? _realtime;
   bool _connected = false;
-  bool _dragonWarmed = false;
+  bool _animalsWarmed = false;
   bool _entered = false;
   final Completer<bool> _joined = Completer<bool>();
   bool _seatRequestInFlight = false;
@@ -281,9 +280,8 @@ class _RoomViewState extends State<_RoomView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_dragonWarmed) {
-      _dragonWarmed = true;
-      unawaited(RoomDragonEffect.warmUp(context));
+    if (!_animalsWarmed) {
+      _animalsWarmed = true;
       unawaited(precacheImage(AnimalEffect.artwork, context));
     }
     final route = ModalRoute.of(context);
@@ -2853,16 +2851,24 @@ class _RoomViewState extends State<_RoomView>
       _liveEffect = next.effect;
       _chain = next.chain;
     });
-    _giftTimer = Timer(_giftDuration(next.gift), () {
-      if (!mounted) return;
-      if (_celebrations.isNotEmpty) {
-        _celebrate(_celebrations.removeAt(0));
-        return;
-      }
-      setState(() {
-        _liveGift = null;
-        _liveEffect = null;
-      });
+    // A clip says when it is over; the timer only catches one that got stuck.
+    final clip = VideoGift.parse(next.gift?.animation) != null;
+    _giftTimer = Timer(
+      _giftDuration(next.gift) + (clip ? VideoGift.slack : Duration.zero),
+      _celebrationEnded,
+    );
+  }
+
+  void _celebrationEnded() {
+    _giftTimer?.cancel();
+    if (!mounted) return;
+    if (_celebrations.isNotEmpty) {
+      _celebrate(_celebrations.removeAt(0));
+      return;
+    }
+    setState(() {
+      _liveGift = null;
+      _liveEffect = null;
     });
   }
 
@@ -3896,6 +3902,7 @@ class _RoomViewState extends State<_RoomView>
                                   gift: _liveGift,
                                   chain: _chain,
                                   effect: _liveEffect,
+                                  onClipEnd: _celebrationEnded,
                                 ),
                               ),
                           ],
@@ -4139,11 +4146,8 @@ class _RoomHeader extends StatelessWidget {
   }
 }
 
-Duration _giftDuration(LiveGift? gift) => gift?.animation == 'dragon'
-    ? RoomDragonEffect.duration
-    : VideoGift.parse(gift?.animation) != null
-    ? VideoGift.duration
-    : const Duration(seconds: 4);
+Duration _giftDuration(LiveGift? gift) =>
+    VideoGift.parse(gift?.animation)?.duration ?? const Duration(seconds: 4);
 
 class _GiftCelebration extends StatefulWidget {
   const _GiftCelebration({
@@ -4151,8 +4155,10 @@ class _GiftCelebration extends StatefulWidget {
     this.gift,
     this.effect,
     required this.chain,
+    required this.onClipEnd,
   });
   final int chain;
+  final VoidCallback onClipEnd;
   final LiveGift? gift;
   final ChatMessage? effect;
 
@@ -4166,6 +4172,18 @@ class _GiftCelebrationState extends State<_GiftCelebration>
     vsync: this,
     duration: _giftDuration(widget.gift),
   )..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    if (VideoGift.parse(widget.gift?.animation) == null) return;
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) widget.onClipEnd();
+    });
+  }
+
+  void _hold(bool waiting) =>
+      waiting ? _controller.stop() : _controller.forward();
 
   static const _particles = <(double, double, double)>[
     (-.88, -.72, 30),
@@ -4207,7 +4225,6 @@ class _GiftCelebrationState extends State<_GiftCelebration>
     final settings = RoomEffectSettings.instance;
     final gift = widget.gift;
     final effect = widget.effect;
-    final dragon = gift?.animation == 'dragon';
     final animal = AnimalGift.parse(gift?.animation);
     final video = VideoGift.parse(gift?.animation);
     final emoji = effect?.effectEmoji ?? gift?.emoji ?? '✨';
@@ -4252,13 +4269,7 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                         key: ValueKey('room-${video.name}-animation'),
                         gift: video,
                         progress: progress,
-                      ),
-                    ),
-                  if (dragon)
-                    Positioned.fill(
-                      child: RoomDragonEffect(
-                        key: const ValueKey('room-dragon-animation'),
-                        progress: progress,
+                        onWaiting: _hold,
                       ),
                     ),
                   if (effect != null &&
@@ -4275,8 +4286,7 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                         painter: RoomEffectPainter(effect.effectId!, progress),
                       ),
                     ),
-                  if (!dragon &&
-                      animal == null &&
+                  if (animal == null &&
                       video == null &&
                       (effect == null ||
                           !const {
@@ -4314,10 +4324,7 @@ class _GiftCelebrationState extends State<_GiftCelebration>
                         ),
                       ),
                     ),
-                  if (gift != null &&
-                      !dragon &&
-                      animal == null &&
-                      video == null)
+                  if (gift != null && animal == null && video == null)
                     Align(
                       alignment: const Alignment(0, -.05),
                       child: Transform.scale(
@@ -5389,15 +5396,6 @@ class _GiftSheetState extends State<_GiftSheet> {
                                   SizedBox.square(
                                     dimension: 44,
                                     child: VideoGiftIcon(gift: video),
-                                  )
-                                else if (gift.animation == 'dragon')
-                                  const SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: RoomDragonEffect(
-                                      progress: .45,
-                                      thumbnail: true,
-                                    ),
                                   )
                                 else
                                   Text(
