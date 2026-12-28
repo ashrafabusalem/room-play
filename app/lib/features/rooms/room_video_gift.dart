@@ -9,9 +9,10 @@ import '../../widgets/game_motion.dart';
 
 /// Gifts filmed as real footage: a transparent clip instead of drawn poses.
 ///
-/// Each one needs three files in `assets/gifts/`, named after the key the
+/// Each one needs four files in `assets/gifts/`, named after the key the
 /// server sends: `<key>.webp` (the clip), `<key>_still.webp` (its best frame,
-/// for people who turned motion off) and `<key>_icon.webp`.
+/// for people who turned motion off), `<key>_icon.webp` and `<key>.m4a` (its
+/// sound, as long as [duration]).
 enum VideoGift {
   tiger(glow: Color(0xFF7FC8FF), climax: .60, rise: .19),
   panther(glow: Color(0xFFB07CFF), climax: .74, rise: .26),
@@ -59,6 +60,9 @@ enum VideoGift {
   String get clip => 'assets/gifts/$name.webp';
   String get still => 'assets/gifts/${name}_still.webp';
   String get icon => 'assets/gifts/${name}_icon.webp';
+
+  /// Without `assets/`, which the audio player adds itself.
+  String get sound => 'gifts/$name.m4a';
 }
 
 class VideoGiftIcon extends StatelessWidget {

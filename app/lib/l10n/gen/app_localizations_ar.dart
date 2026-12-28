@@ -1414,6 +1414,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get roomEffectGifts => 'تأثير الهدايا';
 
   @override
+  String get roomEffectSounds => 'أصوات الهدايا';
+
+  @override
   String get roomEffectEntrances => 'تأثير الدخول';
 
   @override
